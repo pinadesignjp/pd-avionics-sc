@@ -145,7 +145,7 @@ function render() {
   $("status").innerHTML = (d.on ? `<b class="on">● recording</b>` : `<b class="off">○ not recording</b>`)
     + ` · ${d.flights.length} flight${d.flights.length === 1 ? "" : "s"} · ${d.landings.length} landing${d.landings.length === 1 ? "" : "s"}`
     + ` · ${d.sessions} session${d.sessions === 1 ? "" : "s"}` + (d.open.length ? ` · ${d.open.length} flight(s) without an end` : "");
-  $("folder").textContent = d.folder ? `Folder: ${d.folder}` : "";
+  $("folder").textContent = d.folder ? `Folder: ${d.folder}` : "";   // shown as %APPDATA%\… (no user name in screenshots)
   const real = d.flights.filter(f => !f.reposition);
   const pic = real.filter(f => f.role === "PILOT");
   const sum = (a, k) => a.reduce((t, f) => t + (f[k] || 0), 0);
@@ -171,9 +171,10 @@ function renderShips(real) {
     s.flights++; s.time += f.time_s || 0; if (f.role === "PILOT") s.pic += f.time_s || 0; s.last = Math.max(s.last, f.t);
     by.set(k, s);
   }
+  const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
   for (const l of data.landings) {
     const s = by.get(shipName(l.ship));
-    if (!s) continue;
+    if (!s || repos.has(l.flight)) continue;           // repositioning doesn't count, here or for currency
     s.landings = (s.landings || 0) + 1;
     if (l.role === "PILOT" && now - l.t < CURRENT_DAYS * 864e5) s.recent = (s.recent || 0) + 1;
   }
@@ -219,7 +220,7 @@ function renderLandings() {
       return `<tr class="click${selected === l.landing ? " sel" : ""}" data-id="${esc(l.landing)}" tabindex="0">
         <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}</td><td>${esc(shipName(l.ship))}</td>
         <td>${esc(placeName(p))}</td><td class="n">${m.elev_m == null ? "–" : Math.round(m.elev_m) + " m"}</td>
-        <td class="dim">${p.path ? (p.armistice ? "armistice" : "open") : "–"}</td>
+        <td class="dim">${p.path ? (p.armistice ? "armistice" : "armistice off") : "–"}</td>
         <td class="n ${sinkClass(sinkOf(m.vs))}">${sinkTxt(m.vs)}</td><td class="n ${sinkClass(sinkOf(m.peak_sink))}">${sinkTxt(m.peak_sink)}</td>
         <td class="n">${fix(m.side, 1)}</td><td class="n">${fix(m.approach_sd, 2)}</td><td class="n">${m.bounces ?? "–"}</td>
         <td class="n">${m.slide_s == null ? "–" : fix(m.slide_s, 1) + " s"}</td>

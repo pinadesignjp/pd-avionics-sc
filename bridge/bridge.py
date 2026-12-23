@@ -473,6 +473,9 @@ def serve_logbook(path, query):
     if path == "/logbook/data.json":
         data = blackbox.logbook(blackbox_folder())
         data["on"] = bbox["rec"] is not None
+        appdata = os.environ.get("APPDATA")                  # the page shows %APPDATA%\..., not the user's name
+        if appdata and data["folder"].lower().startswith(appdata.lower()):
+            data["folder"] = "%APPDATA%" + data["folder"][len(appdata):]
         return _http(200, "OK", json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json")
     if path == "/logbook/landing.json":
         w = blackbox.landing_window(blackbox_folder(), (parse_qs(query).get("id") or [""])[0])
