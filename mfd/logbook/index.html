@@ -42,7 +42,11 @@
   .trace { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin-top: 10px; }
   .trace h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
   .trace p { margin: 0 0 10px; color: var(--label); font-size: 14px; }
-  .trace svg { width: 100%; height: auto; display: block; }
+  .trace svg, .chart svg { width: 100%; height: auto; display: block; }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .chart circle { cursor: pointer; }
+  select { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+  .trace .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
   .legend { display: flex; gap: 16px; font-size: 13px; color: var(--label); margin-top: 6px; }
   .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }
   footer { margin-top: 36px; color: var(--dim); font-size: 13px; }
@@ -75,9 +79,20 @@
     <div class="tablewrap"><table id="flights"></table></div>
   </section>
 
+  <section aria-labelledby="h-trend">
+    <h2 id="h-trend">Landing trend</h2>
+    <div class="tools">
+      <label>Ship <select id="trendShip"></select></label>
+      <span>Each dot is a touchdown (as pilot, repositioning left out); the line is the average of the last 5.
+        Lower is gentler. Click a dot for its trace.</span>
+    </div>
+    <div class="chart" id="trend"></div>
+  </section>
+
   <section aria-labelledby="h-landings">
     <h2 id="h-landings">Landings</h2>
-    <div class="tools"><span>Measured, not graded yet. Click a landing for its black box trace.</span></div>
+    <div class="tools"><span>Measured, not graded yet. Sink = how fast you came down at touchdown (m/s); drift = how fast
+      you were moving sideways. Click a landing for its black box trace.</span></div>
     <div class="tablewrap"><table id="landings"></table></div>
     <div id="trace"></div>
   </section>
@@ -106,6 +121,12 @@ const shipName = s => s ? (s.name || s.class || "?") : "?";
 const placeName = p => { if (!p || !p.path) return "–"; const a = p.path; return a.length > 1 ? `${a[a.length - 2]} › ${a[a.length - 1]}` : a[0]; };
 const fix = (v, d = 1) => v == null ? "–" : Number(v).toFixed(d);
 const vsClass = v => v == null ? "" : v > -2 ? "ok" : v > -4 ? "" : v > -6 ? "warn" : "bad";
+// sink rate = how fast the ship comes down, as a positive number (vertical speed −5 = sink 5)
+const GENTLE = 2;                                   // m/s: the shaded "gentle touchdown" band in the charts
+const sinkOf = vs => vs == null ? null : Math.max(0, -vs);
+const sinkClass = s => s == null ? "" : s < 2 ? "ok" : s < 4 ? "" : s < 6 ? "warn" : "bad";
+const sinkTxt = vs => vs == null ? "–" : (Math.max(0, -vs)).toFixed(1);
+let traceSpan = 15;                                 // seconds before touchdown the trace shows (15 or the whole 30)
 
 async function load() {
   $("status").textContent = "loading…";
@@ -139,7 +160,7 @@ function render() {
     ["In atmosphere", hTotal(sum(real, "atmo_s")), ""],
   ];
   $("totals").innerHTML = cards.map(([k, v, e]) => `<div class="card"><small>${k}</small><b>${v}</b><em>${e || "&nbsp;"}</em></div>`).join("");
-  renderShips(real); renderFlights(); renderLandings();
+  renderShips(real); renderFlights(); renderTrendPicker(); renderTrend(); renderLandings();
 }
 
 function renderShips(real) {
@@ -183,7 +204,7 @@ function renderFlights() {
       return `<tr><td>${whenShort(f.start)}</td><td>${esc(shipName(f.ship))}</td><td class="${f.role === "PILOT" ? "" : "dim"}">${esc(f.role || "–")}</td>
         <td>${a === b ? `${esc(a)} <span class="dim">(local)</span>` : `${esc(a)} <span class="dim">→</span> ${esc(b)}`}</td><td class="n">${hm(f.time_s)}</td><td class="n">${km(f.dist_m)}</td>
         <td class="n">${f.jumps ? `${f.jumps} · ${km(f.qt_m)}` : "–"}</td><td class="n">${fix(f.max_g, 1)}</td>
-        <td class="n ${vsClass(vs)}">${vs == null ? "–" : fix(vs, 1) + " m/s"}</td><td class="dim">${esc(remarks)}</td></tr>`;
+        <td class="n ${sinkClass(sinkOf(vs))}">${vs == null ? "–" : "sink " + sinkTxt(vs) + " m/s"}</td><td class="dim">${esc(remarks)}</td></tr>`;
     }).join("") + "</tbody>";
 }
 
@@ -192,67 +213,126 @@ function renderLandings() {
   const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
   if (!rows.length) { $("landings").innerHTML = `<tbody><tr><td class="empty">No landings yet.</td></tr></tbody>`; return; }
   $("landings").innerHTML = `<thead><tr><th>Touchdown</th><th>Ship</th><th>Place</th><th class="n">Elevation</th><th>Zone</th>
-    <th class="n">V/S</th><th class="n">Peak sink</th><th class="n">Drift</th><th class="n">Approach ±</th><th class="n">Bounces</th>
+    <th class="n">Sink</th><th class="n">Peak sink</th><th class="n">Drift</th><th class="n">Approach ±</th><th class="n">Bounces</th>
     <th class="n">Slide</th><th class="n">Data</th></tr></thead><tbody>` + rows.map(l => {
       const m = l.m || {}, p = l.place || {};
       return `<tr class="click${selected === l.landing ? " sel" : ""}" data-id="${esc(l.landing)}" tabindex="0">
         <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}</td><td>${esc(shipName(l.ship))}</td>
         <td>${esc(placeName(p))}</td><td class="n">${m.elev_m == null ? "–" : Math.round(m.elev_m) + " m"}</td>
         <td class="dim">${p.path ? (p.armistice ? "armistice" : "open") : "–"}</td>
-        <td class="n ${vsClass(m.vs)}">${fix(m.vs, 2)}</td><td class="n ${vsClass(m.peak_sink)}">${fix(m.peak_sink, 1)}</td>
+        <td class="n ${sinkClass(sinkOf(m.vs))}">${sinkTxt(m.vs)}</td><td class="n ${sinkClass(sinkOf(m.peak_sink))}">${sinkTxt(m.peak_sink)}</td>
         <td class="n">${fix(m.side, 1)}</td><td class="n">${fix(m.approach_sd, 2)}</td><td class="n">${m.bounces ?? "–"}</td>
         <td class="n">${m.slide_s == null ? "–" : fix(m.slide_s, 1) + " s"}</td>
         <td class="n ${m.rate_hz != null && m.rate_hz < 10 ? "warn" : "dim"}">${m.rate_hz == null ? "–" : Math.round(m.rate_hz) + " /s"}</td></tr>`;
     }).join("") + "</tbody>";
 }
 
+const SVGNS = 'xmlns="http://www.w3.org/2000/svg"';
+function ticks(lo, hi, n = 6) {                     // round tick values between lo and hi
+  const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => (hi - lo) / s <= n) || 1000;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(2));
+  return out;
+}
+
+function trendRows() {
+  const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
+  const ship = $("trendShip").value;
+  return data.landings.filter(l => l.role === "PILOT" && !repos.has(l.flight) && l.m && l.m.vs != null
+                                   && (!ship || shipName(l.ship) === ship));
+}
+
+function renderTrendPicker() {
+  const sel = $("trendShip"), keep = sel.value;
+  const names = [...new Set(data.landings.filter(l => l.role === "PILOT").map(l => shipName(l.ship)))].sort();
+  sel.innerHTML = `<option value="">All ships</option>` + names.map(n => `<option${n === keep ? " selected" : ""}>${esc(n)}</option>`).join("");
+}
+
+function renderTrend() {
+  const rows = trendRows(), box = $("trend");
+  if (rows.length < 2) { box.innerHTML = `<div class="empty">The trend appears after two landings${$("trendShip").value ? " in this ship" : ""}.</div>`; return; }
+  const W = 1000, H = 240, L = 46, R = 16, T = 12, B = 30;
+  const sinks = rows.map(l => sinkOf(l.m.vs)), top = Math.max(6, ...sinks) * 1.1;
+  const X = i => L + (rows.length === 1 ? 0.5 : i / (rows.length - 1)) * (W - L - R);
+  const Y = v => T + (1 - v / top) * (H - T - B);
+  let g = `<rect x="${L}" y="${Y(GENTLE)}" width="${W - L - R}" height="${Y(0) - Y(GENTLE)}" fill="#3cff6e" opacity=".08"/>`;
+  for (const v of ticks(0, top, 5)) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1f2824"/>
+    <text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#6f8475" font-size="12">${v}</text>`;
+  g += `<text x="${L - 34}" y="${T + (H - T - B) / 2}" fill="#9fb8a4" font-size="12" transform="rotate(-90 ${L - 34} ${T + (H - T - B) / 2})" text-anchor="middle">sink at touchdown (m/s)</text>`;
+  const every = Math.max(1, Math.ceil(rows.length / 6)), sameDays = rows[rows.length - 1].t - rows[0].t < 2 * 864e5;
+  rows.forEach((l, i) => { if (i % every === 0 || i === rows.length - 1) {
+    const d = new Date(l.t), lab = sameDays ? whenShort(l.t) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const anchor = i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle";
+    g += `<text x="${X(i)}" y="${H - 10}" text-anchor="${anchor}" fill="#6f8475" font-size="12">${esc(lab)}</text>`; } });
+  const avg = rows.map((_, i) => { const w = sinks.slice(Math.max(0, i - 4), i + 1); return w.reduce((a, b) => a + b, 0) / w.length; });
+  g += `<path d="${avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="#63d6ff" stroke-width="2"/>`;
+  const col = { ok: "#3cff6e", "": "#e6efe8", warn: "#ffb000", bad: "#ff5a4a" };
+  rows.forEach((l, i) => { const sk = sinks[i];
+    g += `<circle cx="${X(i)}" cy="${Y(sk)}" r="5.5" fill="${col[sinkClass(sk)]}" data-id="${esc(l.landing)}" tabindex="0">
+      <title>${esc(whenShort(l.t))} · ${esc(shipName(l.ship))} · ${esc(placeName(l.place))} · sink ${sk.toFixed(1)} m/s · drift ${fix(l.m.side, 1)} m/s</title></circle>`; });
+  const last5 = avg[avg.length - 1], first5 = avg[Math.min(4, avg.length - 1)];
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" ${SVGNS} role="img" aria-label="Sink rate at touchdown for each landing, oldest to newest, with a running average">${g}</svg>
+    <div class="legend"><span><i style="background:#63d6ff"></i>average of the last 5: ${last5.toFixed(1)} m/s${rows.length > 5 ? ` (was ${first5.toFixed(1)} after your first 5)` : ""}</span>
+      <span><i style="background:#3cff6e;opacity:.4;height:8px"></i>gentle: under ${GENTLE} m/s</span></div>`;
+}
+
 async function showTrace(id) {
   selected = id; renderLandings();
   const l = data.landings.find(x => x.landing === id);
   const box = $("trace");
-  box.innerHTML = `<div class="trace"><p>loading the trace…</p></div>`;
+  if (!box.dataset.id || box.dataset.id !== id) box.innerHTML = `<div class="trace"><p>loading the trace…</p></div>`;
+  box.dataset.id = id;
   let w = null;
   try { const r = await fetch("landing.json?id=" + encodeURIComponent(id), { cache: "no-store" }); if (r.ok) w = await r.json(); } catch (e) {}
   if (!w || !w.rows || w.rows.length < 2) { box.innerHTML = `<div class="trace"><p>No trace kept for this landing (low disk space, or removed to stay under the size limit).</p></div>`; return; }
-  const c = w.cols, I = k => c.indexOf(k), rows = w.rows, t0 = w.td;
-  const pts = rows.map(r => ({ x: r[I("t")] - t0, vs: r[I("vs")], h: r[I("radar")], landed: r[I("landed")] }));
-  const W = 1000, H = 300, L = 48, R = 48, T = 14, B = 34;
-  const xmin = Math.min(-15, pts[0].x), xmax = Math.max(3, pts[pts.length - 1].x);
-  const vmin = Math.min(-8, ...pts.map(p => p.vs)), vmax = Math.max(2, ...pts.map(p => p.vs));
-  const hs = pts.filter(p => p.h != null && p.h < 200).map(p => p.h), hmax = Math.max(10, ...hs);
-  const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R);
-  const Yv = v => T + (vmax - v) / (vmax - vmin) * (H - T - B);
-  const Yh = h => T + (1 - h / hmax) * (H - T - B);
+  const c = w.cols, I = k => c.indexOf(k), t0 = w.td;
+  const pts = w.rows.map(r => { const vs = r[I("vs")], spd = r[I("spd")];
+    return { x: r[I("t")] - t0, sink: -vs, drift: Math.sqrt(Math.max(0, spd * spd - vs * vs)), h: r[I("radar")], landed: r[I("landed")] }; });
+  const xmin = Math.max(-traceSpan, pts[0].x), xmax = Math.min(5, pts[pts.length - 1].x);
   const vis = pts.filter(p => p.x >= xmin && p.x <= xmax);
-  const line = (f, sel) => vis.filter(sel).map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${f(p).toFixed(1)}`).join("");
-  let grid = "";
-  const span = vmax - vmin, step = [1, 2, 5, 10, 20, 50].find(s => span / s <= 9) || 100;
-  for (let v = Math.ceil(vmin / step) * step; v <= vmax; v += step)
-    grid += `<line x1="${L}" x2="${W - R}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#1f2824"/><text x="${L - 6}" y="${Yv(v) + 4}" text-anchor="end" fill="#6f8475" font-size="12">${v}</text>`;
-  for (let x = Math.ceil(xmin / 5) * 5; x <= xmax; x += 5)
-    grid += `<text x="${X(x)}" y="${H - 12}" text-anchor="middle" fill="#6f8475" font-size="12">${x === 0 ? "touchdown" : x + " s"}</text>`;
-  const ground = vis.filter(p => p.landed).map(p => `<rect x="${X(p.x) - 1}" y="${H - B}" width="3" height="5" fill="#3cff6e"/>`).join("");
-  const m = (l && l.m) || {};
-  box.innerHTML = `<div class="trace"><h3>${esc(shipName(l && l.ship))} · ${esc(placeName(l && l.place))} · ${when(l.t)}</h3>
-    <p>V/S at touchdown ${fix(m.vs, 2)} m/s · peak sink ${fix(m.peak_sink, 1)} · drift ${fix(m.side, 1)} m/s · approach ± ${fix(m.approach_sd, 2)}
-       · ${rows.length} samples at ${Math.round(m.rate_hz || 0)} /s${m.rate_hz != null && m.rate_hz < 10 ? " (coarse: an older recording)" : ""}</p>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vertical speed and height above the gear over the last seconds before touchdown">
-      ${grid}<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - B}" stroke="#63d6ff" stroke-dasharray="4 4"/>
-      <line x1="${L}" x2="${W - R}" y1="${Yv(0)}" y2="${Yv(0)}" stroke="#2e3d36"/>
-      <path d="${line(p => Yh(p.h), p => p.h != null && p.h < 200)}" fill="none" stroke="#63d6ff" stroke-width="1.5" opacity=".6"/>
-      <path d="${line(p => Yv(p.vs), () => true)}" fill="none" stroke="#3cff6e" stroke-width="2.2"/>${ground}
-      <text x="${W - R + 6}" y="${T + 10}" fill="#63d6ff" font-size="12">${Math.round(hmax)} m</text>
-      <text x="${W - R + 6}" y="${H - B}" fill="#63d6ff" font-size="12">0 m</text>
-    </svg>
-    <div class="legend"><span><i style="background:#3cff6e"></i>vertical speed (m/s, left)</span>
+  const W = 1000, H = 320, L = 56, R = 60, T = 14, B = 34;
+  const top = Math.max(4, ...vis.map(p => p.sink), ...vis.map(p => p.drift)) * 1.08;
+  const bot = Math.min(0, ...vis.map(p => p.sink)) * 1.08;
+  const hs = vis.filter(p => p.h != null && p.h < 2000).map(p => p.h), hmax = Math.max(10, ...hs) * 1.08;
+  const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R);
+  const Ys = v => T + (top - v) / (top - bot) * (H - T - B);
+  const Yh = h => T + (1 - h / hmax) * (H - T - B);
+  const path = (f, ok) => { let d = "", pen = false; for (const p of vis) { if (!ok(p)) { pen = false; continue; }
+    d += `${pen ? "L" : "M"}${X(p.x).toFixed(1)},${f(p).toFixed(1)}`; pen = true; } return d; };
+  let g = `<rect x="${L}" y="${Ys(GENTLE)}" width="${W - L - R}" height="${Ys(0) - Ys(GENTLE)}" fill="#3cff6e" opacity=".08"/>`;
+  for (const v of ticks(bot, top, 6)) g += `<line x1="${L}" x2="${W - R}" y1="${Ys(v)}" y2="${Ys(v)}" stroke="${v === 0 ? "#3a4a42" : "#1f2824"}"/>
+    <text x="${L - 6}" y="${Ys(v) + 4}" text-anchor="end" fill="#9fb8a4" font-size="12">${v}</text>`;
+  for (const h of ticks(0, hmax, 5)) g += `<text x="${W - R + 6}" y="${Yh(h) + 4}" fill="#63d6ff" font-size="12" opacity=".8">${h} m</text>`;
+  for (const x of ticks(xmin, xmax, 8)) g += `<text x="${X(x)}" y="${H - 12}" text-anchor="middle" fill="#6f8475" font-size="12">${x === 0 ? "touchdown" : x + " s"}</text>`;
+  g += `<text x="16" y="${T + (H - T - B) / 2}" fill="#9fb8a4" font-size="12" transform="rotate(-90 16 ${T + (H - T - B) / 2})" text-anchor="middle">m/s</text>`;
+  g += `<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - B}" stroke="#63d6ff" stroke-dasharray="4 4"/>`;
+  g += `<path d="${path(p => Yh(p.h), p => p.h != null && p.h < 2000)}" fill="none" stroke="#63d6ff" stroke-width="1.6" opacity=".55"/>`;
+  g += `<path d="${path(p => Ys(p.drift), () => true)}" fill="none" stroke="#ffb000" stroke-width="1.8" opacity=".9"/>`;
+  g += `<path d="${path(p => Ys(p.sink), () => true)}" fill="none" stroke="#3cff6e" stroke-width="2.6"/>`;
+  g += vis.filter(p => p.landed).map(p => `<rect x="${X(p.x) - 1}" y="${H - B}" width="3" height="5" fill="#3cff6e"/>`).join("");
+  const m = (l && l.m) || {}, sk = sinkOf(m.vs);
+  const verdict = sk == null ? "" : sk < GENTLE ? "gentle" : sk < 4 ? "firm" : sk < 6 ? "hard" : "very hard";
+  box.innerHTML = `<div class="trace"><div class="bar"><h3>${esc(shipName(l && l.ship))} · ${esc(placeName(l && l.place))} · ${when(l.t)}</h3>
+      <button type="button" id="span">${traceSpan === 15 ? "Show the whole 30 s" : "Last 15 s only"}</button></div>
+    <p>Touched down at <b class="${sinkClass(sk)}">${sk == null ? "–" : sk.toFixed(1)} m/s sink</b>${verdict ? ` (${verdict})` : ""} while drifting
+      <b>${fix(m.side, 1)} m/s</b> sideways${m.slide_s ? `, slid ${fix(m.slide_s, 1)} s` : ""}${m.bounces ? `, ${m.bounces} bounce${m.bounces > 1 ? "s" : ""}` : ""}.
+      ${m.rate_hz != null && m.rate_hz < 10 ? `<span class="warn">Coarse: ${Math.round(m.rate_hz)} samples/s (an older recording).</span>` : ""}</p>
+    <svg viewBox="0 0 ${W} ${H}" ${SVGNS} role="img" aria-label="Sink rate, sideways drift and height above the gear over the seconds before touchdown">${g}</svg>
+    <div class="legend"><span><i style="background:#3cff6e"></i>sink rate: how fast you're coming down (m/s, left)</span>
+      <span><i style="background:#ffb000"></i>drift: sideways speed (m/s, left)</span>
       <span><i style="background:#63d6ff;opacity:.6"></i>height above the gear (right)</span>
+      <span><i style="background:#3cff6e;opacity:.3;height:8px"></i>gentle: under ${GENTLE} m/s</span>
       <span><i style="background:#3cff6e;height:5px;width:5px"></i>on the ground</span></div></div>`;
+  $("span").addEventListener("click", () => { traceSpan = traceSpan === 15 ? 30 : 15; showTrace(id); });
   box.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
 }
 
 $("reload").addEventListener("click", load);
 $("showRepos").addEventListener("change", renderFlights);
 $("showCrew").addEventListener("change", renderFlights);
+$("trendShip").addEventListener("change", renderTrend);
+$("trend").addEventListener("click", e => { const c = e.target.closest("circle[data-id]"); if (c) showTrace(c.dataset.id); });
+$("trend").addEventListener("keydown", e => { const c = e.target.closest("circle[data-id]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showTrace(c.dataset.id); } });
 $("landings").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) showTrace(tr.dataset.id); });
 $("landings").addEventListener("keydown", e => { const tr = e.target.closest("tr[data-id]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showTrace(tr.dataset.id); } });
 setInterval(() => { if (!document.hidden && data && data.on) load(); }, 30000);
