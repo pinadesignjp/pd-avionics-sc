@@ -128,6 +128,8 @@ def measure(rows, td):
     T, VS, SPD, RAD, ALT, LND, GEAR, G, DENS = range(9)
     if not rows:
         return {}
+    td -= 0.002      # row times are rounded to the ms, td isn't: without this the first frame on the ground could count
+                     # as before the touchdown (a bounce that never was, and a sink rate up to 10 % too low)
     before = [r for r in rows if r[T] < td]
     air = [r for r in before if r[T] >= td - 0.5] or before[-1:]
     m = {"rate_hz": None, "vs": None, "side": None}
