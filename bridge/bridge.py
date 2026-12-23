@@ -60,6 +60,7 @@ import callouts
 import deck
 import hidpads
 import keys
+import landings
 import schema
 import sounds
 import timers
@@ -97,6 +98,8 @@ hub = {"running": False, "mode": None, "game": None, "fps": 0.0, "pages": 0, "de
 clock = timers.Timers()            # stopwatches + flight timer; the stopwatches survive the app's STOP / START
 # black box (the local flight log, opt-in): rec = the running recorder; folder / budget from the app's settings
 bbox = {"rec": None, "folder": None, "budget": blackbox.BUDGET_MB, "said": None}
+LANDING_MODES = ("line", "card", "off")          # what the MFD does after a landing: one line / open the card / nothing
+landing = {"watch": landings.LandingWatch(), "mode": "line"}
 log_sinks = []                     # extra log receivers, e.g. the app's log panel: fn(line)
 origins = {}                       # ws -> its Origin header, logged once we know what kind of client it is
 # Who may connect, by Origin header. Browsers always send one, and any web page can open a websocket
@@ -180,7 +183,8 @@ def _load_settings():
 def _save_settings():
     if not voice["path"]:
         return
-    d = {"callouts_muted": voice["muted"], "radar_offsets": voice["radar"].offsets if voice["radar"] else {}}
+    d = {"callouts_muted": voice["muted"], "radar_offsets": voice["radar"].offsets if voice["radar"] else {},
+         "landing_message": landing["mode"]}
     try:
         tmp = voice["path"] + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -196,6 +200,7 @@ def init_voice(no_voice=False):
     except OSError:
         voice["path"] = None
     d = _load_settings() if voice["path"] else {}
+    landing["mode"] = d.get("landing_message") if d.get("landing_message") in LANDING_MODES else "line"
     offsets = {k: float(v) for k, v in (d.get("radar_offsets") or {}).items() if isinstance(v, (int, float))}
     voice.update(muted=bool(d.get("callouts_muted", False)), radar=RadarTracker(offsets=offsets),
                  height=None, warning=None, landed=False, gear_down=False, radar_m=None, dropout=False,
@@ -247,6 +252,7 @@ def hub_state():
             "height": None if h is None else round(h, 2), "warning": voice["warning"],
             "landed": voice["landed"], "gear_down": voice["gear_down"],
             "radar": None if r is None else round(r, 2), "dropout": voice["dropout"],
+            "landing_message": landing["mode"],
             "timers": clock.state(time.monotonic())}
 
 
@@ -268,9 +274,14 @@ def track_voice(frame):
 
 
 def track_flight(frame):
-    """Run the flight timer on one frame."""
+    """Run the flight timer and the landing watch on one frame."""
     now = time.monotonic()
     event = clock.flight.update(frame, now)
+    if landing["watch"].update(frame, now, event):
+        asyncio.ensure_future(push_landings())
+        last = landing["watch"].items[0]
+        if last["final"]:
+            log(f"landing: {last['sink']:.1f} m/s sink, {last['drift']:.1f} m/s sideways, {last['bounces']} bounce(s)")
     if event == "takeoff":
         log("flight timer: take-off")
     elif event:
@@ -300,6 +311,20 @@ async def timer_loop():
 async def push_hub():
     """Send pages the hub section right away (a press changed something), even with no frames coming in."""
     data = json.dumps({"hub": hub_state()}, separators=(",", ":"))
+    for ws in list(clients):
+        try:
+            await ws.send(data)
+        except Exception:
+            pass
+
+
+def landings_message():
+    return json.dumps({"op": "landings", **landing["watch"].state(time.monotonic())}, separators=(",", ":"))
+
+
+async def push_landings():
+    """The landing list, only when it changed: the curves are too big to go along with every frame."""
+    data = landings_message()
     for ws in list(clients):
         try:
             await ws.send(data)
@@ -355,6 +380,11 @@ async def hub_op(ws, msg):
     if op == "layout.save":
         err = save_layout_window(msg.get("window"), msg.get("screens"), msg.get("fit"))
         reply = {"op": "error", "id": msg.get("id"), "err": err} if err else {"op": "ack", "id": msg.get("id"), "ok": True}
+    elif var == "hub.landing_message" and op == "set" and msg.get("value") in LANDING_MODES:
+        landing["mode"] = msg["value"]
+        _save_settings()
+        await push_hub()
+        reply = {"op": "ack", "id": msg.get("id"), "ok": True}
     elif var != "hub.callout.muted" or op not in ("set", "toggle"):
         reply = {"op": "error", "id": msg.get("id"), "err": "unknown_var" if op in ("set", "toggle") else "unknown_op"}
     else:
@@ -719,6 +749,7 @@ async def page_handler(ws, *_):
     asyncio.ensure_future(announce_page(ws))
     try:
         await ws.send(json.dumps(latest))
+        await ws.send(landings_message())
         if direct["pads"] is not None:                 # direct MFD buttons: the units known so far
             await ws.send(pads_message())
         await page_messages(ws)
@@ -1250,6 +1281,7 @@ def _reset():
     clients.clear(); panels.clear(); last_press.clear(); origins.clear(); refused_logged.clear()
     stats.update(frames=0, since=time.time(), total=0)
     clock.flight = timers.FlightTimer()            # demo and game flights don't mix
+    landing["watch"] = landings.LandingWatch()
     probe.update(done=False, why=None)
     hub.update(running=False, mode=None, game=None, fps=0.0, pages=0, decks=0, recording=None, error=None, auth=None)
     deck.state.update(latest={"status": "starting"}, failure=None, situation=None, candidate=(None, 0.0))

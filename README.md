@@ -155,6 +155,11 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
   amber for its last 10 seconds and red once it's past zero; the **Timer at zero** sound (Sounds list) plays at
   zero once you give it a WAV. Closed, the TOOLS button shows the running time. Same timer as the Stream Deck's
   first stopwatch key.
+- **Messages:** one line above the bottom buttons tells what just happened and goes away by itself: a landing
+  (sink rate at contact, then gentle / firm / hard and the drift once it's sure you stayed down) or a timer at
+  zero. **TOOLS** opens the landing it's telling: the sink rate over the last 15 seconds, drift, bounces, and OLDER /
+  NEWER for the last ten. In TOOLS, **SHOW** picks what a landing does: LINE, CARD (opens by itself) or OFF.
+  Only as the pilot, after at least 1 km of flight or a jump; kept in memory until the app closes.
 - **Rockers / dials** in the corners of the unit: the bottom-left one (BRT on a Cougar) sets that screen's
   brightness, the bottom-right one (CON) the countdown time while the pilot tools are open. Cougars work as they
   are; other units are taught once in adjust mode (below).

@@ -35,7 +35,7 @@
   .overlay small { display: block; font-size: 14px; color: var(--dim); margin-top: 6px; }
 
   /* pilot tools popup: over the page, between the side keys; rows line up with their keys (placed by the script) */
-  .tools { position: absolute; left: 100px; width: 520px; top: 86px; height: 544px; box-sizing: border-box; z-index: 2;
+  .tools { position: absolute; left: 112px; width: 496px; top: 190px; height: 412px; box-sizing: border-box; z-index: 2;
     background: #020d12; border: 1.5px solid var(--fg); border-radius: 4px; }
   .tools .hd { position: absolute; left: 22px; top: 12px; font-size: 14px; letter-spacing: .2em; }
   .tools .row { position: absolute; left: 22px; right: 22px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px;
@@ -55,6 +55,24 @@
     font-size: 22px; color: var(--minor); }
   .tools .tmsg small { display: block; font-size: 14px; color: var(--dim); margin-top: 6px; }
   .toast { z-index: 3; }
+  /* message line: its own strip between the page and the bottom keys, so it covers nothing */
+  .msg { position: absolute; left: 60px; width: 600px; top: 608px; height: 34px; box-sizing: border-box; border: 1.5px solid var(--fg);
+    border-radius: 3px; background: #04202b; color: var(--val); display: grid; grid-template-columns: 1fr 1.4fr 1fr; align-items: center;
+    padding: 0 14px; font-size: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+  .msg span:nth-child(2) { text-align: center; } .msg span:nth-child(3) { text-align: right; font-size: 17px; }
+  .msg.red { background: var(--major); border-color: var(--major); color: #fff; }
+  .framed .toast { left: -72px; right: -72px; bottom: -42px; height: 34px; box-sizing: border-box; font-size: 18px; background: var(--minor); }
+  .framed .toast.good { background: #000; }
+  .osb.zero { color: var(--major); } .osb.zero small { color: var(--major); }
+  /* landing card */
+  .card { padding: 12px 20px; color: var(--dim); font-size: 13px; }
+  .card .top { display: flex; justify-content: space-between; font-size: 14px; } .card .top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .res { display: flex; justify-content: space-between; align-items: baseline; color: var(--val); font-size: 42px; margin: 4px 0 6px; line-height: 1.1; white-space: nowrap; }
+  .card .res b { font-weight: normal; font-size: 26px; }
+  .card svg { display: block; width: 100%; height: 178px; } .card svg text { font-size: 12px; fill: var(--dim); }
+  .card .three { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; line-height: 1.2; }
+  .card .three b { display: block; font-weight: normal; font-size: 24px; color: var(--val); } .card .three .warn b { color: var(--minor); }
+  .card .at { border-top: 1px solid #173a46; margin-top: 7px; padding-top: 6px; font-size: 16px; color: var(--val); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* QT page (quantum travel, 5.0): everything scoped under .qt. The page fills the content box under the
      annunciator strip: header and bars at the top, the box row pinned to the bottom, the nav computer log takes
@@ -443,6 +461,10 @@ const TOOLS_STEPS = [0, 1, 3, 5, 10, 15, 20, 30, 45, 60];   // minutes TMR + / �
 const TOOLS_DEFAULT_MIN = 5;  // UP/DN switching to a countdown before any time was picked
 const TOOLS_WARN_S = 10;      // countdown amber for its last seconds, red once past zero
 const TOOLS_IDLE_S = 20;      // the popup closes this long after its last key press (0 = stays until CLOSE)
+// Message line: one line above the bottom keys, for things that happened (the alert line is for what is wrong).
+const MSG_TIMER_S = 10, MSG_LANDING_S = 10;   // how long a message stays
+const MSG_LATE_S = 60;        // a landing held back longer than this (HIT / MISSILE going on) isn't told any more
+const SINK_WORDS = [[2, "GENTLE"], [4, "FIRM"], [6, "HARD"], [Infinity, "VERY HARD"]];   // m/s; same words as the logbook
 // Rockers / dials: up to four per unit, one in each corner (Cougar: GAIN top left, SYM top right, BRT bottom left,
 // CON bottom right), each with an up and a down button. Taught in adjust mode (R); a knob that clicks counts too.
 const ROCKERS = [["TL", 1], ["TL", -1], ["TR", 1], ["TR", -1], ["BL", 1], ["BL", -1], ["BR", 1], ["BR", -1]];   // slot order
@@ -514,6 +536,7 @@ function connect() {
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.ack) { onAck(m); return; }
+    if (m.op === "landings") { setLandings(m.items); return; }
     if (m.op === "pads") { setDirectPads(m.pads); return; }      // direct MFD buttons (the app reads the units)
     if (m.op) { onOpReply(m); return; }                        // protocol replies (mute toggle, layout save)
     if (m.hub) { hubSt = m.hub; hubAt = performance.now(); }
@@ -662,6 +685,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ==
                 set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const sdk5 = () => !!(F && F.header);        // 5.0 frames. The game leaves out zeros, so there a missing ratio means 0
 const ratio = p => { const v = V(p); return v != null ? +v : sdk5() && g("vehicle.state.flight.instruments") ? 0 : null; };
+const hasGuns = () => (g("weapons.weapons") || []).length > 0, hasShields = () => !sdk5() || !!V("shields");   // bikes and snubs may have neither
 const inNav = () => /NAVIGATION$/.test(V("master_mode.mode") || "");
 const inJump = () => /TRAVELING$/.test(V("quantum_travel.state") || "");
 const esc = t => String(t == null ? "" : t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -698,8 +722,8 @@ function alertsNow() {
     if (low < SHLD_LOW) add("shld", `SHLD ${names[f.indexOf(low)] || ""} ${Math.round(low * 100)}%`.replace("  ", " "), low < SHLD_BAD);
   }
   const off = !landed && !nav && !inJump();
-  if (off && !pw("weapons")) add("wpn", "WPN OFF");
-  if (off && !pw("shield_generators")) add("shld", "SHLD OFF");
+  if (off && hasGuns() && !pw("weapons")) add("wpn", "WPN OFF");
+  if (off && hasShields() && !pw("shield_generators")) add("shld", "SHLD OFF");
   if (!landed && !inJump() && !pw("engines")) add("thr", "ENG OFF");
   const hull = V("health"), h2 = ratio("flight.instruments.hydrogen_fuel");
   if (hull != null && +hull < HULL_LOW) add("hull", `HULL ${Math.round(hull * 100)}%`, +hull < HULL_BAD);
@@ -718,7 +742,7 @@ function alertsNow() {
     .sort((a, b) => b.bad - a.bad);           // sort is stable: MISSILE, HIT stay in front
 }
 function shipBand() {
-  const s = shields(), hull = V("health"), h2 = ratio("flight.instruments.hydrogen_fuel"), qf = ratio("flight.instruments.quantum_fuel");
+  const s = shields(), hull = V("health"), h2 = ratio("flight.instruments.hydrogen_fuel"), qf = V("flight.instruments.quantum_fuel");   // missing = no tank (snubs), or empty
   const cell = (name, v, lo, bad, word) => {
     const p = v == null ? null : Math.max(0, Math.min(1, +v));
     const cls = word || p == null ? "none" : p < bad ? "bad" : p < lo ? "warn" : "";
@@ -809,7 +833,8 @@ const BODY = {
     // gravity generators never read "on" in any recording, so they'd be a permanent false alarm here (PWR still lists them)
     const names = { powerplants: "PLANT", engines: "ENG", weapons: "WPN", shield_generators: "SHD", shield_emitters: "EMIT",
                     coolers: "COOL", life_support: "LIFE", sensors: "SENS" };
-    const off = Object.keys(names).filter(k => !pw(k)).filter(k => !(k === "shield_emitters" && !pw("shield_generators")));
+    const off = Object.keys(names).filter(k => !pw(k)).filter(k => !(k === "shield_emitters" && !pw("shield_generators"))
+      && !(k === "weapons" && !hasGuns()) && !(k === "shield_generators" && !hasShields()));
     const mode = (V("master_mode.mode") || "").replace("VEHICLE_MASTER_MODE_", ""), door = V("doors.open_state") || "";
     const gmax = +V("flight.instruments.g_meter.max") || 0, at = placeNow(), r = qtRange();
     const field = (t, v, cls) => `<div class="fld">${t}<b class="${cls || ""}">${v}</b></div>`;
@@ -1909,21 +1934,27 @@ const TOOLS_KEY = {                            // the closed popup: one key on e
   label: "TOOLS",
   sub: () => {
     const t = timerOf(TOOLS_SW), f = timerOf("flight");
+    if (msgShown() === "landing") return "▸ landing";
     if (t && t.running && t.target) return "▼ " + countdown(t).text;
     if (t && t.running) return "TMR " + fmtT(t.elapsed);
     if (f && f.elapsed != null) return "FLT " + fmtT(f.elapsed);
     return "";
   },
   lit: () => { const t = timerOf(TOOLS_SW), f = timerOf("flight"); return !!((t && t.running) || (f && f.running)); },
-  fn: sid => { sv[sid].tools = true; toolsUse(sid); },
+  // opens what the message line is telling, else the tools
+  fn: sid => { sv[sid].tools = msgShown() === "landing" ? "landing" : "tools"; sv[sid].landAt = 0; toolsUse(sid); },
+  zero: () => { const t = timerOf(TOOLS_SW); return !!(t && t.running && t.target && t.elapsed >= t.target); },
 };
 const TOOLS_KEYS = {                           // the open popup: right column = its rows, bottom row = the timer
   7: { label: "TMR +", fn: sid => { toolsUse(sid); send(toolsStep(+1), sid); },
        naFn: () => { const t = timerOf(TOOLS_SW); return !t || (t.target || 0) >= TOOLS_STEPS[TOOLS_STEPS.length - 1] * 60; } },
   8: { label: "TMR −", fn: sid => { toolsUse(sid); send(toolsStep(-1), sid); },
        naFn: () => { const t = timerOf(TOOLS_SW); return !t || !t.target; } },
-  9: { label: "LIST", sub: () => "LATER", na: true },             // last landings: comes with the landing scorer
-  10: { label: "POPUP", sub: () => "LATER", na: true },           // landing popup CARD / BANNER / OFF: same
+  9: { label: "OPEN", sub: () => "landing", naFn: () => !lands.length,
+       fn: sid => { toolsUse(sid); sv[sid].tools = "landing"; sv[sid].landAt = 0; } },
+  10: { label: "SHOW", sub: () => landMode().toUpperCase(), naFn: () => !(hubSt && hubSt.landing_message),
+        fn: sid => { toolsUse(sid); const i = LAND_MODES.indexOf(landMode());
+                     ws && ws.readyState === 1 && ws.send(JSON.stringify({ op: "set", var: "hub.landing_message", value: LAND_MODES[(i + 1) % LAND_MODES.length] })); } },
   11: { label: "CLOSE", sel: true, fn: toolsClose },
   13: { label: "UP/DN", sub: () => { const t = timerOf(TOOLS_SW); return t && t.target ? "DOWN" : "UP"; },
         fn: sid => { toolsUse(sid); const t = timerOf(TOOLS_SW);
@@ -1934,8 +1965,86 @@ const TOOLS_KEYS = {                           // the open popup: right column =
         labelFn: () => { const t = timerOf(TOOLS_SW); return t && t.running ? "STOP" : "START"; },
         fn: sid => { toolsUse(sid); send(`hub:${TOOLS_SW}.toggle`, sid); } },
 };
+const LAND_KEYS = {                            // the open landing card
+  11: { label: "CLOSE", sel: true, fn: toolsClose },
+  13: { label: "TOOLS", fn: sid => { toolsUse(sid); sv[sid].tools = "tools"; } },
+  14: { label: "NEWER", naFn: sid => !(sv[sid].landAt > 0), fn: sid => { toolsUse(sid); sv[sid].landAt--; } },
+  15: { label: "OLDER", naFn: sid => (sv[sid].landAt || 0) >= lands.length - 1, fn: sid => { toolsUse(sid); sv[sid].landAt = (sv[sid].landAt || 0) + 1; } },
+};
+
+// ===== messages: landings and timers =====
+const LAND_MODES = ["line", "card", "off"];
+const landMode = () => (hubSt && LAND_MODES.includes(hubSt.landing_message) ? hubSt.landing_message : "line");
+let lands = [];                                // from the hub, newest first
+const msg = { timers: {}, landSeen: 0, landUntil: 0, landHeld: 0 };
+const sinkWord = v => SINK_WORDS.find(([m]) => v < m)[1];
+function setLandings(items) {
+  const old = lands[0] && lands[0].id, now = performance.now();
+  lands = Array.isArray(items) ? items : [];
+  const x = lands[0];
+  if (!x) { msg.landUntil = 0; return; }
+  // the card stays on the landing it shows when a new one comes in
+  if (old != null && x.id !== old) for (const s of SCREENS) if (sv[s.id].tools === "landing") sv[s.id].landAt = (sv[s.id].landAt || 0) + 1;
+  const key = x.id + (x.final ? "f" : "c");
+  if (key === msg.landSeen) return;
+  msg.landSeen = key;
+  if (x.age > MSG_LANDING_S) return;           // an old one (this page just connected)
+  msg.landUntil = now + MSG_LANDING_S * 1000; msg.landHeld = now;
+  if (x.final && landMode() === "card") for (const s of SCREENS)
+    if (toolsOn(s.id) && !sv[s.id].tools) { sv[s.id].tools = "landing"; sv[s.id].landAt = 0; toolsUse(s.id); }
+}
+function trackMsgs() {                         // every redraw
+  const now = performance.now();
+  for (const k of ["stopwatch", "stopwatch2", "stopwatch3"]) {
+    const t = timerOf(k), over = !!(t && t.running && t.target && t.elapsed >= t.target);
+    if (over && !msg.timers[k]) msg.timers[k] = now - (t.elapsed - t.target) * 1000;
+    if (!over) delete msg.timers[k];
+  }
+  // under fire, or while a timer has the line, a landing waits its turn; off the ground again it's old news
+  const busy = msgTimer() || (al.last.hit && now - al.last.hit < ALERT_HOLD_MS) || (al.last.misl && now - al.last.misl < ALERT_HOLD_MS);
+  if (msg.landUntil && busy) msg.landUntil = now - msg.landHeld > MSG_LATE_S * 1000 ? 0 : now + MSG_LANDING_S * 1000;
+  const x = lands[0], f = timerOf("flight");
+  if (x && x.final && f && f.running && x.age != null && msg.landUntil && !V("flight.state.is_landed")) msg.landUntil = 0;
+}
+function msgTimer() {
+  const now = performance.now();
+  return Object.keys(msg.timers).find(k => now - msg.timers[k] < MSG_TIMER_S * 1000) || null;
+}
+function msgShown() {                          // "timer", "landing" or null
+  if (msgTimer()) return "timer";
+  const now = performance.now(), hot = ["hit", "misl"].some(k => al.last[k] && now - al.last[k] < ALERT_HOLD_MS);
+  return !hot && lands.length && now < msg.landUntil && landMode() !== "off" ? "landing" : null;
+}
+function msgLine(sid) {
+  const what = msgShown();
+  if (what === "timer") {
+    const k = msgTimer(), t = timerOf(k);
+    return `<div class="msg red"><span>TIMER${k === "stopwatch" ? "" : " " + k.slice(-1)}</span><span>${fmtT(t.target)} is up</span><span>${countdown(t).text}</span></div>`;
+  }
+  if (what !== "landing" || sv[sid].tools === "landing") return "";
+  const x = lands[0];
+  return `<div class="msg"><span>${x.final ? sinkWord(x.sink) : "TOUCHDOWN"}</span><span>${x.sink.toFixed(1)} m/s${x.final ? " sink" : ""}</span><span>${
+    !x.final ? "checking…" : x.bounces ? `${x.bounces} bounce${x.bounces > 1 ? "s" : ""}` : `drift ${x.drift.toFixed(1)}`}</span></div>`;
+}
+function landingPanel(sid) {
+  const w = sv[sid], x = lands[Math.min(w.landAt = Math.min(w.landAt || 0, Math.max(0, lands.length - 1)), lands.length - 1)];
+  if (!x) return `<div class="tools"><div class="tmsg">NO LANDINGS YET<small>they count after 1 km of flight or a jump</small></div></div>`;
+  const W = 456, H = 178, x0 = 26, y0 = H - 18, tr = x.trace || [], top = Math.max(4, Math.ceil(Math.max(x.peak, ...tr.map(p => p[1])) / 2) * 2);
+  const X = t => x0 + (W - x0 - 4) * (1 + Math.max(-15, t) / 15), Y = v => y0 - (y0 - 8) * Math.max(0, Math.min(top, v)) / top;
+  const path = k => tr.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[k]).toFixed(1)).join("");
+  const svg = `<svg viewBox="0 0 ${W} ${H}"><rect x="${x0}" y="${Y(2)}" width="${W - x0 - 4}" height="${y0 - Y(2)}" fill="#0c2f1d"/>
+    <text x="${x0 + 5}" y="${y0 - 5}" style="fill:var(--ok)">gentle</text><rect x="${x0}" y="8" width="${W - x0 - 4}" height="${y0 - 8}" fill="none" stroke="var(--faint)"/>
+    <text x="${x0 - 5}" y="17" text-anchor="end">${top}</text><text x="${x0 - 5}" y="${y0}" text-anchor="end">0</text>
+    <text x="${x0}" y="${H - 3}">15 s before</text><text x="${W - 4}" y="${H - 3}" text-anchor="end">touchdown</text>
+    <path d="${path(1)}" fill="none" stroke="var(--val)" stroke-width="2.5"/></svg>`;
+  return `<div class="tools card"><div class="top"><span>LANDING · ${esc(short(x.ship))}</span><span>${lands.indexOf(x) + 1} of ${lands.length}</span></div>
+    <div class="res">${x.final ? sinkWord(x.sink) : "…"}<b>${x.sink.toFixed(1)} m/s sink</b></div>${svg}
+    <div class="three"><div>DRIFT<b>${x.drift.toFixed(1)} m/s</b></div><div class="${x.bounces ? "warn" : ""}">BOUNCES<b>${x.bounces}</b></div><div>HARDEST<b>${x.peak.toFixed(1)} m/s</b></div></div>
+    <div class="at">${esc(x.place || "no place name")}${x.elev_m == null ? "" : ` · ${Math.round(x.elev_m).toLocaleString("en-US")} m`}</div></div>`;
+}
 function toolsPanel(sid) {                     // rows line up with their keys on the right (OSB 7/8, 9, 10)
-  const bz = bezelOf(scr(sid)), top = 86, y = k => osbPoint(k, bz)[1] - top;
+  if (sv[sid].tools === "landing") return landingPanel(sid);
+  const bz = bezelOf(scr(sid)), top = 190, y = k => osbPoint(k, bz)[1] - top;
   const t = timerOf(TOOLS_SW), f = timerOf("flight");
   if (!t) return `<div class="tools"><div class="hd">PILOT TOOLS</div><div class="tmsg">${
     link === "nobridge" ? "NO LINK<small>the app / bridge is not running</small>" : "NO TIMERS<small>this hub doesn't send timers — update the app</small>"}</div></div>`;
@@ -1951,12 +2060,13 @@ function toolsPanel(sid) {                     // rows line up with their keys o
   } else {
     tm = `<b class="big">${fmtT(t.elapsed)}</b><span>COUNT UP · ${t.running ? "running" : t.elapsed > 0 ? "stopped" : "ready"} · ${setBy} up for a countdown</span>`;
   }
-  const mid = (y(7) + y(8)) / 2;
-  return `<div class="tools"><div class="hd">PILOT TOOLS</div>
-    <div class="row" style="top:44px"><em>FLIGHT · AUTO</em>${fl}</div>
-    <div class="row" style="top:${(mid - 52).toFixed(0)}px"><em>TIMER</em>${tm}</div>
-    <div class="row later" style="top:${(y(9) - 26).toFixed(0)}px"><em>LAST LANDING</em><span>landing grades come with the pilot log</span></div>
-    <div class="row later" style="top:${(y(10) - 26).toFixed(0)}px"><em>LANDING POPUP</em><span>BANNER · setting comes with the landing grades</span></div>
+  const x = lands[0], how = { line: "one line, then it's gone", card: "opens the landing card", off: "nothing after a landing" }[landMode()];
+  return `<div class="tools">
+    <div class="row" style="top:12px"><em>FLIGHT · AUTO</em>${fl}</div>
+    <div class="row" style="top:${(Math.max(80, y(8) - 58)).toFixed(0)}px"><em>TIMER</em>${tm}</div>
+    <div class="row" style="top:${(y(9) - 26).toFixed(0)}px"><em>LAST LANDING</em><span>${
+      x ? `<span style="color:var(--val)">${sinkWord(x.sink)} · ${x.sink.toFixed(1)} m/s</span>${x.place ? " · " + esc(x.place) : ""}` : "none yet"}</span></div>
+    <div class="row" style="top:${(y(10) - 26).toFixed(0)}px;border:0"><em>AFTER A LANDING</em><span>${landMode().toUpperCase()} · ${how}</span></div>
   </div>`;
 }
 
@@ -1967,7 +2077,7 @@ function rocker(sid, slot) {                   // one step of a taught rocker (a
     const b = Math.round(Math.min(1, Math.max(BRIGHT_MIN, (w.bright || 1) + d * BRIGHT_STEP)) * 100) / 100;
     setScreen(sid, "bright", b);
     toast[sid] = { text: `BRIGHTNESS ${Math.round(b * 100)}%`, ok: true, t: performance.now() };
-  } else if (pos === "BR" && w.tools) {        // tools popup open: the countdown time
+  } else if (pos === "BR" && w.tools === "tools") {        // tools popup open: the countdown time
     toolsUse(sid);
     send(toolsStep(d), sid);
   }
@@ -1995,8 +2105,9 @@ const osbsOf = sid => {
   for (let k = 6; k <= 20; k++) o[k] = map[k] || null;
   if (toolsOn(sid)) {
     if (sv[sid].tools) {                         // the popup's keys replace the page's
-      for (let k = 6; k <= 20; k++) o[k] = TOOLS_KEYS[k] || null;
-      if (hasRocker(sid, "BR")) o[7] = o[8] = null;   // the bottom-right rocker sets the time instead
+      const keys = sv[sid].tools === "landing" ? LAND_KEYS : TOOLS_KEYS;
+      for (let k = 6; k <= 20; k++) o[k] = keys[k] || null;
+      if (keys === TOOLS_KEYS && hasRocker(sid, "BR")) o[7] = o[8] = null;   // the bottom-right rocker sets the time instead
     }
     else if (!o[TOOLS_OSB]) o[TOOLS_OSB] = TOOLS_KEY;
   }
@@ -2019,14 +2130,15 @@ function drawScreen(sid) {
     const lit = o.lit && o.lit(sid), sub = o.sub ? o.sub(sid) : "", label = o.labelFn ? o.labelFn(sid) : o.label;
     const state = o.na || (o.naFn && o.naFn(sid)) ? "na" : o.sel || (o.selFn && o.selFn(sid)) ? "sel"
       : st.armed && st.armed === o.guarded ? "armed" : lit ? "on" : "";
-    html += `<div class="osb ${cls} ${state}" style="${sty}" data-k="${k}">${label}${sub ? `<small>${sub}</small>` : ""}</div>`;
+    const zero = o.zero && o.zero() ? " zero" : "";
+    html += `<div class="osb ${cls} ${state}${zero}" style="${sty}" data-k="${k}">${label}${sub ? `<small>${sub}</small>` : ""}</div>`;
   }
   const ov = page === "BIO" ? overlayBio() : overlay();
   const tt = toast[sid] && performance.now() - toast[sid].t < (toast[sid].ok ? 900 : 2500) ? toast[sid] : null;
   const fr = setOf(sid).frame, seated = !!g("vehicle.state");   // out of the seat there's no ship to show: the page has the top to itself
   const body = ov ? `<div class="overlay">${ov}</div>` : fr ? `<div class="pg"${seated ? "" : ' style="top:0"'}>${BODY[page](sid)}</div>` : BODY[page](sid);
   html += `<div class="content ${fr ? "framed" : ""}">${fr ? (seated ? shipBand() + alertLine() : "") : annStrip(sid)}${body}${
-    tt ? `<div class="toast ${tt.ok ? "good" : ""}">${tt.text}</div>` : ""}</div>${w.tools ? toolsPanel(sid) : ""}`;
+    tt ? `<div class="toast ${tt.ok ? "good" : ""}">${tt.text}</div>` : ""}</div>${w.tools ? toolsPanel(sid) : ""}${toolsOn(sid) && !tt ? msgLine(sid) : ""}`;
   box(sid).innerHTML = html;
   box(sid).style.filter = w.bright < 1 ? `brightness(${w.bright})` : "";
 }
@@ -2389,7 +2501,7 @@ function place() {
 addEventListener("resize", place);
 place(); connect();
 setInterval(() => {
-  updateModes();
+  updateModes(); trackMsgs();
   document.documentElement.style.setProperty("--blink-at", -(performance.now() % 500) + "ms");   // all blinks are .5 s
   draw();
   const mark = (sid, k) => { const el = box(sid) && box(sid).querySelector(`.osb[data-k="${k}"]`); el && el.classList.add("hit"); };
