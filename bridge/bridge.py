@@ -63,6 +63,7 @@ import keys
 import schema
 import sounds
 import timers
+import blackbox
 import winsys
 from radar import RadarTracker
 
@@ -92,8 +93,10 @@ stats = {"frames": 0, "since": time.time(), "total": 0}
 # auth (5.0: None = fine / not asked, "missing" = the game wants a passphrase, "wrong" = it refused ours),
 # quiet (5.0: connected and the passphrase accepted, but no frames for QUIET_S - usually Game Telemetry off in SC)
 hub = {"running": False, "mode": None, "game": None, "fps": 0.0, "pages": 0, "decks": 0,
-       "recording": None, "error": None, "auth": None, "quiet": False}
+       "recording": None, "error": None, "auth": None, "quiet": False, "blackbox": None}
 clock = timers.Timers()            # stopwatches + flight timer; the stopwatches survive the app's STOP / START
+# black box (the local flight log, opt-in): rec = the running recorder; folder / budget from the app's settings
+bbox = {"rec": None, "folder": None, "budget": blackbox.BUDGET_MB, "said": None}
 log_sinks = []                     # extra log receivers, e.g. the app's log panel: fn(line)
 origins = {}                       # ws -> its Origin header, logged once we know what kind of client it is
 # Who may connect, by Origin header. Browsers always send one, and any web page can open a websocket
@@ -374,6 +377,14 @@ async def broadcast(message):
             track_flight(message["frame"])
         except Exception as e:                           # nor may the timer
             log(f"flight timer: {type(e).__name__}: {e}")
+        if bbox["rec"] is not None:
+            try:
+                bbox["rec"].feed(message["frame"], time.time())
+                hub["blackbox"] = bbox["rec"].state()
+            except Exception as e:                       # nor the black box
+                if bbox["said"] != str(e):
+                    bbox["said"] = str(e)
+                    log(f"black box: {type(e).__name__}: {e}")
     else:
         voice.update(height=None, warning=None, radar_m=None, dropout=False)
     message["hub"] = hub_state()
@@ -427,6 +438,49 @@ def _http(status, reason, body=b"", ctype="text/plain; charset=utf-8", extra=())
     return Response(status, reason, headers, body)
 
 
+def blackbox_folder():
+    return bbox["folder"] or os.path.join(winsys.data_dir(), "blackbox")
+
+
+def blackbox_start(source="live"):
+    """Turn the black box on (the app's switch, or --blackbox). Safe to call when it's already on."""
+    if bbox["rec"] is not None:
+        return
+    try:
+        bbox["rec"] = blackbox.BlackBox(blackbox_folder(), log=log, budget_mb=bbox["budget"], hub_version=VERSION,
+                                        source=source)
+    except OSError as e:
+        log(f"black box: can't use {blackbox_folder()}: {e}")
+        return
+    hub["blackbox"] = bbox["rec"].state()
+    log(f"black box on: flights are logged in {blackbox_folder()} (this PC only)")
+
+
+def blackbox_stop():
+    rec, bbox["rec"] = bbox["rec"], None
+    if rec is not None:
+        rec.close(time.time())
+        log("black box off")
+    hub["blackbox"] = None
+
+
+def serve_logbook(path, query):
+    """/logbook/: the logbook page (mfd/logbook/), its data, and single landing windows. Read-only, and only
+    ever on 127.0.0.1 like everything here."""
+    from urllib.parse import parse_qs
+    if path in ("/logbook", "/logbook/"):
+        path = "/logbook/index.html"
+    if path == "/logbook/data.json":
+        data = blackbox.logbook(blackbox_folder())
+        data["on"] = bbox["rec"] is not None
+        return _http(200, "OK", json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json")
+    if path == "/logbook/landing.json":
+        w = blackbox.landing_window(blackbox_folder(), (parse_qs(query).get("id") or [""])[0])
+        return (_http(200, "OK", json.dumps(w).encode("utf-8"), "application/json") if w
+                else _http(404, "Not Found", b"not found\n"))
+    return None                                          # a file: served from mfd/logbook/ by serve_page
+
+
 def serve_page(connection, request):
     """Plain http requests on the websocket port: serve the MFD panel from ../mfd.
 
@@ -440,6 +494,11 @@ def serve_page(connection, request):
         return serve_layout(query)
     if path in ("/", "/mfd"):
         return _http(302, "Found", extra=[("Location", "/mfd/")])
+    if path == "/logbook" or path.startswith("/logbook/"):
+        answer = serve_logbook(path, query)
+        if answer is not None:
+            return answer
+        path = "/mfd/logbook/" + (path[len("/logbook/"):] or "index.html")
     if not path.startswith("/mfd/"):
         return _http(404, "Not Found", b"not found\n")
     rel = path[len("/mfd/"):] or "mfd-live.html"
@@ -1164,6 +1223,9 @@ def parse_args(argv=None):
     ap.add_argument("--passphrase", default=None)                   # SC 5.0 telemetry passphrase (secret: never logged)
     ap.add_argument("--allow-origin", action="append", default=[])   # extra Origin values to accept; "*" = any
     ap.add_argument("--direct-buttons", action="store_true")         # read MFD units here (> 32 buttons, WinWing)
+    ap.add_argument("--blackbox", action="store_true")               # black box: log flights (game mode only,
+    ap.add_argument("--blackbox-dir", default=None)                  #   or into this folder in a demo / replay)
+    ap.add_argument("--blackbox-budget-mb", type=int, default=blackbox.BUDGET_MB)
     return ap.parse_args(argv)
 
 
@@ -1189,6 +1251,7 @@ async def run(args):
         await _run(args, here)
     finally:
         stop_recording()
+        blackbox_stop()
         hub.update(running=False, game=None, fps=0.0, pages=0, decks=0, auth=None)
 
 
@@ -1234,6 +1297,13 @@ async def _run(args, here):
         if SERVES_PAGES and os.path.isfile(os.path.join(MFD_DIR, "mfd-live.html")):
             log(f"MFD panel served at http://127.0.0.1:{args.port}/mfd/")
         hub.update(running=True, mode="replay" if args.replay else "demo" if args.fake else "game")
+        bbox.update(folder=getattr(args, "blackbox_dir", None), budget=getattr(args, "blackbox_budget_mb", None)
+                    or blackbox.BUDGET_MB)
+        if getattr(args, "blackbox", False):              # demo and replay flights never go into the real logbook
+            if hub["mode"] == "game":
+                blackbox_start()
+            elif bbox["folder"]:
+                blackbox_start(source=hub["mode"])
         if getattr(args, "direct_buttons", False):
             direct.update(loop=asyncio.get_running_loop(), queued=False)
             pads = hidpads.DirectPads(log, pads_changed)

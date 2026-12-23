@@ -62,6 +62,8 @@ DEFAULT_SETTINGS = {"sc_dir": keys.SC_DIR_DEFAULT, "channel": "LIVE", "autostart
                     "panel_display": "", "panel_size": None, "panel_autostart": False,
                     # MFD buttons read by the bridge, not the browser (units with more than 32 buttons: WinWing)
                     "mfd_direct_buttons": False,
+                    # black box: the local flight log (opt-in; this PC only). Budget = size limit of its folder
+                    "blackbox_enabled": False, "blackbox_budget_mb": 500,
                     # force feedback script (empty folder = the starcitizen-moza-ffb folder next to this one)
                     # ffb_stop_mode: "leave" = a running script finishes its session by itself (gear_ffb.py);
                     # "end" = STOP / quit / game gone ends it (scripts that never exit on their own, e.g. SC-FFB)
@@ -285,6 +287,21 @@ class App:
         self.b_ffb.pack(side="right", padx=(4, 10))
         flat_button(ffb_row, "Setup", lambda: FfbSetup(self), self.f_small).pack(side="right", padx=(4, 0))
 
+        bb_row = tk.Frame(mods, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
+        bb_row.pack(fill="x", pady=(6, 0))
+        self.bb_light = Light(bb_row)
+        self.bb_light.pack(side="left", padx=(10, 8), pady=10)
+        text = tk.Frame(bb_row, bg=PANEL)
+        text.pack(side="left", fill="x", expand=True, pady=6)
+        tk.Label(text, text="Black box", font=self.f_big, fg=TEXT, bg=PANEL).pack(anchor="w")
+        self.bb_state = tk.Label(text, text="", font=self.f_small, fg=DIM, bg=PANEL, anchor="w", justify="left",
+                                 wraplength=300)
+        self.bb_state.pack(anchor="w")
+        self.b_bb = flat_button(bb_row, "Turn on", self.toggle_blackbox, self.f_small, width=8)
+        self.b_bb.pack(side="right", padx=(4, 10))
+        self.b_logbook = flat_button(bb_row, "Logbook", self.open_logbook, self.f_small)
+        self.b_logbook.pack(side="right", padx=(4, 0))
+
         # Stream Deck last: frozen since CIG and Elgato ship an official plugin; few will use ours
         deck_row = tk.Frame(mods, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
         deck_row.pack(fill="x", pady=(6, 0))
@@ -352,6 +369,8 @@ class App:
         if demo:
             return ["--fake"] + ([] if s.get("deck_enabled", True) else ["--no-deck"]) + direct
         argv = ["--sc-dir", s["sc_dir"], "--channel", s["channel"]] + direct
+        if s.get("blackbox_enabled"):
+            argv += ["--blackbox", "--blackbox-budget-mb", str(int(s.get("blackbox_budget_mb") or 500))]
         if s.get("game_passphrase"):
             argv += ["--passphrase", s["game_passphrase"]]
         if not s.get("deck_enabled", True):
@@ -566,6 +585,36 @@ class App:
             self._log_line("restarting the bridge to use it")
             self._restart(self._argv(demo=bridge.hub["mode"] == "demo"))
 
+    BLACKBOX_NOTE = ("The black box keeps a log of your flights on this PC: ships, take-offs and landings, "
+                     "where (the place names the game shows), quantum jumps, and the numbers of each landing "
+                     "(sink rate, drift ...), plus a short recording around every touchdown.\n\n"
+                     "Nothing is sent anywhere. The files are in your SC Telemetry folder (blackbox); the oldest "
+                     "recordings are removed when it grows past {mb} MB, the log itself is kept.\n\n"
+                     "It logs while START is running, not in DEMO. Turn it on?")
+
+    def toggle_blackbox(self):
+        """Black box on / off. On takes effect right away when the game is connected (no restart)."""
+        s = self.store.settings
+        on = not s.get("blackbox_enabled")
+        if on and not messagebox.askokcancel(APP_NAME, self.BLACKBOX_NOTE.format(mb=int(s.get("blackbox_budget_mb") or 500))):
+            return
+        s["blackbox_enabled"] = on
+        try:
+            self.store.save()
+        except OSError as e:
+            self._log_line(f"couldn't save the black box setting: {e}")
+        if self.hub.running and bridge.hub["mode"] == "game":
+            bridge.bbox["budget"] = int(s.get("blackbox_budget_mb") or 500)
+            self.hub.call(bridge.blackbox_start if on else bridge.blackbox_stop)
+        else:
+            self._log_line(f"black box turned {'on - it logs while START is running' if on else 'off'}")
+
+    def open_logbook(self):
+        if not self.hub.running:
+            self._log_line("the logbook opens while the app is running - press START or DEMO first")
+            return
+        webbrowser.open(f"http://127.0.0.1:{PORT}/logbook/")
+
     def install_plugin(self):
         self._log_line("opening the plugin file - the Stream Deck app asks to install it")
         winsys.open_path(self.plugin_file)
@@ -622,6 +671,25 @@ class App:
         self.b_demo.configure(state="disabled" if self.busy or (running and h["mode"] == "demo") else "normal")
         self.hint.configure(text=self._hint(running, h),
                             fg=RED if (h["error"] and not running) or (running and h.get("auth")) else DIM)
+
+        bb_on, rec = self.store.settings.get("blackbox_enabled"), h.get("blackbox")
+        self.b_bb.configure(text="Turn off" if bb_on else "Turn on", state="disabled" if self.busy else "normal")
+        self.b_logbook.configure(state="normal" if running else "disabled")
+        if not bb_on:
+            self.bb_light.set(OFF)
+            self.bb_state.configure(text="off - Turn on to keep a log of your flights on this PC")
+        elif running and h["mode"] == "game" and rec:
+            self.bb_light.set(GREEN if not rec.get("paused") else AMBER)
+            self.bb_state.configure(text=("recording a flight" if rec.get("flying") else "on") +
+                                    f" · {rec.get('flights', 0)} flight(s), {rec.get('landings', 0)} landing(s) this session" +
+                                    (" · low disk: landing recordings paused" if rec.get("paused") else ""))
+        elif running and h["mode"] == "game":
+            self.bb_light.set(AMBER)
+            self.bb_state.configure(text="on - starting")
+        else:
+            self.bb_light.set(OFF)
+            self.bb_state.configure(text="on - logs while START is running" +
+                                    (" (demo flights aren't logged)" if running else ""))
 
         deck_on = self.store.settings.get("deck_enabled", True)
         self.b_deck.configure(text="Turn off" if deck_on else "Turn on", state="disabled" if self.busy else "normal")

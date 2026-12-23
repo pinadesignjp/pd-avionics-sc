@@ -211,6 +211,20 @@ What works where:
 The windows are Chrome or Edge in kiosk mode, each with its own browser profile (Setup → **Browser folder**).
 MFD buttons are read while the game has focus. The layout lives in `%APPDATA%\SC Telemetry\cockpit-layout.json`.
 
+## Black box and logbook
+
+Off until you turn it on (the **Black box** row in the app). While **START** is running it logs your flights on
+this PC: ship and seat, take-off and landing, where (the place names the game shows), quantum jumps, distance,
+fuel, and the numbers of every landing (sink rate at touchdown, drift, how steady the approach was, bounces,
+the ground's elevation), plus a short recording around each touchdown. DEMO flights aren't logged.
+
+**Logbook** opens it in your browser: total and per-ship hours, whether you're *current* on a ship (landings in
+the last 30 days), every flight with its route, and every landing — click one to see its trace. Landings are
+measured, not graded yet: grades come once there's enough data to tune them.
+
+The files are in `%APPDATA%\SC Telemetry\blackbox`. Past 500 MB the oldest touchdown recordings and flight
+tracks are removed; the log itself is kept. Old recordings can be added with `tools/blackbox_replay.py`.
+
 ## Force feedback
 
 The app can start a force feedback script for a MOZA stick base whenever the game is connected, and stop it
@@ -267,8 +281,9 @@ only to your own cockpit windows, Stream Deck and force feedback script on the s
 analytics, nothing uploaded.
 
 What it keeps, in `%APPDATA%\SC Telemetry`: its settings (including your game passphrase), a log (never the
-passphrase), the game's list of actions, the schema cache, and recordings, only when you press **RECORD**.
-Recordings leave out your character name and aUEC balance. Sharing one in a bug report is up to you. Delete
+passphrase), the game's list of actions, the schema cache, recordings, only when you press **RECORD**, and
+the **black box** flight log (`blackbox`), only when you turn it on. Recordings and the black box leave out your
+character name and aUEC balance. Sharing one in a bug report is up to you. Delete
 the folder to remove everything.
 
 **Support and privacy questions:** [GitHub Issues](https://github.com/pinadesignjp/sc-telemetry/issues).

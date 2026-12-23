@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logbook · Black box</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #07090a; --panel: #0e1412; --line: #1f2824; --text: #e6efe8; --label: #9fb8a4; --dim: #6f8475;
+          --ok: #3cff6e; --cyan: #63d6ff; --amber: #ffb000; --red: #ff5a4a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1480px; margin: 0 auto; padding: 24px 20px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: .06em; }
+  h1 span { color: var(--cyan); }
+  .status { color: var(--label); font-size: 14px; }
+  .status b { font-weight: 600; }
+  .status .on { color: var(--ok); } .status .off { color: var(--amber); }
+  header button { margin-left: auto; }
+  button { font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: var(--cyan); outline: none; }
+  h2 { font-size: 14px; font-weight: 600; letter-spacing: .18em; color: var(--label); margin: 30px 0 10px; text-transform: uppercase; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .card small { display: block; font-size: 12px; letter-spacing: .12em; color: var(--label); text-transform: uppercase; }
+  .card b { display: block; font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .card em { font-style: normal; font-size: 13px; color: var(--dim); }
+  .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 9px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; font-weight: 600; letter-spacing: .1em; color: var(--label); text-transform: uppercase; position: sticky; top: 0; background: var(--panel); }
+  td.n, th.n { text-align: right; }
+  tbody tr:last-child td { border-bottom: none; }
+  tr.click { cursor: pointer; } tr.click:hover td, tr.sel td { background: #13201b; }
+  .dim { color: var(--dim); } .ok { color: var(--ok); } .warn { color: var(--amber); } .bad { color: var(--red); }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: .08em; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--label); margin-left: 6px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: -2px 0 10px; color: var(--label); font-size: 14px; }
+  .tools label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .empty { padding: 28px; text-align: center; color: var(--dim); }
+  .trace { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin-top: 10px; }
+  .trace h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .trace p { margin: 0 0 10px; color: var(--label); font-size: 14px; }
+  .trace svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--label); margin-top: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  footer { margin-top: 36px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>LOGBOOK <span>· BLACK BOX</span></h1>
+    <span class="status" id="status">loading…</span>
+    <button type="button" id="reload">Refresh</button>
+  </header>
+
+  <section aria-labelledby="h-totals">
+    <h2 id="h-totals">Totals</h2>
+    <div class="cards" id="totals"></div>
+  </section>
+
+  <section aria-labelledby="h-ships">
+    <h2 id="h-ships">Ships</h2>
+    <div class="tablewrap"><table id="ships"></table></div>
+  </section>
+
+  <section aria-labelledby="h-flights">
+    <h2 id="h-flights">Flights</h2>
+    <div class="tools">
+      <label><input type="checkbox" id="showRepos"> show repositioning (hangar moves under 1 km)</label>
+      <label><input type="checkbox" id="showCrew" checked> show flights in crew seats</label>
+    </div>
+    <div class="tablewrap"><table id="flights"></table></div>
+  </section>
+
+  <section aria-labelledby="h-landings">
+    <h2 id="h-landings">Landings</h2>
+    <div class="tools"><span>Measured, not graded yet. Click a landing for its black box trace.</span></div>
+    <div class="tablewrap"><table id="landings"></table></div>
+    <div id="trace"></div>
+  </section>
+
+  <footer>Everything here comes from the black box files on this PC and is shown only here (127.0.0.1). Nothing is uploaded.
+    <span id="folder"></span></footer>
+</main>
+
+<script>
+"use strict";
+const CURRENT_DAYS = 30, CURRENT_LANDINGS = 3;      // "current" on a ship: this many landings in this many days
+let data = null, selected = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hm = s => { if (s == null) return "–"; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+                  return h ? `${h}:${String(m).padStart(2, "0")} h` : `${m}:${String(s % 60).padStart(2, "0")}`; };
+const km = m => m == null ? "–" : m >= 1e9 ? `${(m / 1e9).toFixed(1)} Gm` : m >= 1e6 ? `${(m / 1e6).toFixed(1)} Mm`
+              : m >= 1000 ? `${(m / 1000).toFixed(m >= 1e5 ? 0 : 1)} km` : `${Math.round(m)} m`;
+const when = ms => { const d = new Date(ms); return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+                     + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); };
+const whenShort = ms => { const d = new Date(ms); return d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+                          + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); };
+const hTotal = s => { s = Math.round(s || 0); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")} h`; };
+const shipName = s => s ? (s.name || s.class || "?") : "?";
+const placeName = p => { if (!p || !p.path) return "–"; const a = p.path; return a.length > 1 ? `${a[a.length - 2]} › ${a[a.length - 1]}` : a[0]; };
+const fix = (v, d = 1) => v == null ? "–" : Number(v).toFixed(d);
+const vsClass = v => v == null ? "" : v > -2 ? "ok" : v > -4 ? "" : v > -6 ? "warn" : "bad";
+
+async function load() {
+  $("status").textContent = "loading…";
+  try {
+    const r = await fetch("data.json", { cache: "no-store" });
+    data = await r.json();
+  } catch (e) {
+    $("status").innerHTML = `<b class="off">can't reach the app</b> — is it running (START or DEMO)?`;
+    return;
+  }
+  render();
+}
+
+function render() {
+  const d = data;
+  $("status").innerHTML = (d.on ? `<b class="on">● recording</b>` : `<b class="off">○ not recording</b>`)
+    + ` · ${d.flights.length} flight${d.flights.length === 1 ? "" : "s"} · ${d.landings.length} landing${d.landings.length === 1 ? "" : "s"}`
+    + ` · ${d.sessions} session${d.sessions === 1 ? "" : "s"}` + (d.open.length ? ` · ${d.open.length} flight(s) without an end` : "");
+  $("folder").textContent = d.folder ? `Folder: ${d.folder}` : "";
+  const real = d.flights.filter(f => !f.reposition);
+  const pic = real.filter(f => f.role === "PILOT");
+  const sum = (a, k) => a.reduce((t, f) => t + (f[k] || 0), 0);
+  const ships = new Set(real.map(f => shipName(f.ship)));
+  const cards = [
+    ["Flight time", hTotal(sum(real, "time_s")), `${real.length} flights`],
+    ["As pilot", hTotal(sum(pic, "time_s")), `${hTotal(sum(real, "time_s") - sum(pic, "time_s"))} in crew seats`],
+    ["Landings", d.landings.length, `${d.landings.filter(l => l.role === "PILOT").length} as pilot`],
+    ["Ships", ships.size, ""],
+    ["Distance", km(sum(real, "dist_m")), "outside quantum travel"],
+    ["Quantum", km(sum(real, "qt_m")), `${sum(real, "jumps")} jumps`],
+    ["In atmosphere", hTotal(sum(real, "atmo_s")), ""],
+  ];
+  $("totals").innerHTML = cards.map(([k, v, e]) => `<div class="card"><small>${k}</small><b>${v}</b><em>${e || "&nbsp;"}</em></div>`).join("");
+  renderShips(real); renderFlights(); renderLandings();
+}
+
+function renderShips(real) {
+  const by = new Map(), now = Date.now();
+  for (const f of real) {
+    const k = shipName(f.ship);
+    const s = by.get(k) || { name: k, maker: f.ship && f.ship.maker, flights: 0, time: 0, pic: 0, last: 0 };
+    s.flights++; s.time += f.time_s || 0; if (f.role === "PILOT") s.pic += f.time_s || 0; s.last = Math.max(s.last, f.t);
+    by.set(k, s);
+  }
+  for (const l of data.landings) {
+    const s = by.get(shipName(l.ship));
+    if (!s) continue;
+    s.landings = (s.landings || 0) + 1;
+    if (l.role === "PILOT" && now - l.t < CURRENT_DAYS * 864e5) s.recent = (s.recent || 0) + 1;
+  }
+  const rows = [...by.values()].sort((a, b) => b.time - a.time);
+  if (!rows.length) { $("ships").innerHTML = `<tbody><tr><td class="empty">No flights yet. Turn the black box on in the app and fly.</td></tr></tbody>`; return; }
+  $("ships").innerHTML = `<thead><tr><th>Ship</th><th class="n">Flights</th><th class="n">Flight time</th><th class="n">As pilot</th>
+    <th class="n">Landings</th><th>Last flown</th><th>Currency</th></tr></thead><tbody>` + rows.map(s => {
+      const days = Math.floor((now - s.last) / 864e5), cur = (s.recent || 0) >= CURRENT_LANDINGS;
+      return `<tr><td>${esc(s.name)}${s.maker ? `<span class="tag">${esc(s.maker)}</span>` : ""}</td><td class="n">${s.flights}</td>
+        <td class="n">${hTotal(s.time)}</td><td class="n">${hTotal(s.pic)}</td><td class="n">${s.landings || 0}</td>
+        <td>${when(s.last)} <span class="dim">(${days ? days + " d ago" : "today"})</span></td>
+        <td>${cur ? `<span class="ok">CURRENT</span>` : `<span class="warn">not current</span>`} <span class="dim">${s.recent || 0} landing${s.recent === 1 ? "" : "s"} in ${CURRENT_DAYS} d</span></td></tr>`;
+    }).join("") + "</tbody>";
+}
+
+function renderFlights() {
+  const repos = $("showRepos").checked, crew = $("showCrew").checked;
+  const land = new Map(data.landings.map(l => [l.flight, l]));
+  const rows = data.flights.filter(f => (repos || !f.reposition) && (crew || f.role === "PILOT")).slice().reverse();
+  if (!rows.length) { $("flights").innerHTML = `<tbody><tr><td class="empty">No flights to show.</td></tr></tbody>`; return; }
+  $("flights").innerHTML = `<thead><tr><th>Take-off</th><th>Ship</th><th>Seat</th><th>Route</th><th class="n">Time</th>
+    <th class="n">Distance</th><th class="n">Quantum</th><th class="n">Max G</th><th class="n">Touchdown</th><th>Remarks</th></tr></thead><tbody>`
+    + rows.map(f => {
+      const l = land.get(f.flight), vs = l && l.m ? l.m.vs : null;
+      const remarks = [f.reposition ? "repositioning" : "", f.how !== "landing" ? "no landing seen" : "",
+                       f.hull_min < 0.999 ? `hull ${Math.round(f.hull_min * 100)} %` : ""].filter(Boolean).join(" · ");
+      const a = placeName(f.frm), b = placeName(f.to);
+      return `<tr><td>${whenShort(f.start)}</td><td>${esc(shipName(f.ship))}</td><td class="${f.role === "PILOT" ? "" : "dim"}">${esc(f.role || "–")}</td>
+        <td>${a === b ? `${esc(a)} <span class="dim">(local)</span>` : `${esc(a)} <span class="dim">→</span> ${esc(b)}`}</td><td class="n">${hm(f.time_s)}</td><td class="n">${km(f.dist_m)}</td>
+        <td class="n">${f.jumps ? `${f.jumps} · ${km(f.qt_m)}` : "–"}</td><td class="n">${fix(f.max_g, 1)}</td>
+        <td class="n ${vsClass(vs)}">${vs == null ? "–" : fix(vs, 1) + " m/s"}</td><td class="dim">${esc(remarks)}</td></tr>`;
+    }).join("") + "</tbody>";
+}
+
+function renderLandings() {
+  const rows = data.landings.slice().reverse();
+  const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
+  if (!rows.length) { $("landings").innerHTML = `<tbody><tr><td class="empty">No landings yet.</td></tr></tbody>`; return; }
+  $("landings").innerHTML = `<thead><tr><th>Touchdown</th><th>Ship</th><th>Place</th><th class="n">Elevation</th><th>Zone</th>
+    <th class="n">V/S</th><th class="n">Peak sink</th><th class="n">Drift</th><th class="n">Approach ±</th><th class="n">Bounces</th>
+    <th class="n">Slide</th><th class="n">Data</th></tr></thead><tbody>` + rows.map(l => {
+      const m = l.m || {}, p = l.place || {};
+      return `<tr class="click${selected === l.landing ? " sel" : ""}" data-id="${esc(l.landing)}" tabindex="0">
+        <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}</td><td>${esc(shipName(l.ship))}</td>
+        <td>${esc(placeName(p))}</td><td class="n">${m.elev_m == null ? "–" : Math.round(m.elev_m) + " m"}</td>
+        <td class="dim">${p.path ? (p.armistice ? "armistice" : "open") : "–"}</td>
+        <td class="n ${vsClass(m.vs)}">${fix(m.vs, 2)}</td><td class="n ${vsClass(m.peak_sink)}">${fix(m.peak_sink, 1)}</td>
+        <td class="n">${fix(m.side, 1)}</td><td class="n">${fix(m.approach_sd, 2)}</td><td class="n">${m.bounces ?? "–"}</td>
+        <td class="n">${m.slide_s == null ? "–" : fix(m.slide_s, 1) + " s"}</td>
+        <td class="n ${m.rate_hz != null && m.rate_hz < 10 ? "warn" : "dim"}">${m.rate_hz == null ? "–" : Math.round(m.rate_hz) + " /s"}</td></tr>`;
+    }).join("") + "</tbody>";
+}
+
+async function showTrace(id) {
+  selected = id; renderLandings();
+  const l = data.landings.find(x => x.landing === id);
+  const box = $("trace");
+  box.innerHTML = `<div class="trace"><p>loading the trace…</p></div>`;
+  let w = null;
+  try { const r = await fetch("landing.json?id=" + encodeURIComponent(id), { cache: "no-store" }); if (r.ok) w = await r.json(); } catch (e) {}
+  if (!w || !w.rows || w.rows.length < 2) { box.innerHTML = `<div class="trace"><p>No trace kept for this landing (low disk space, or removed to stay under the size limit).</p></div>`; return; }
+  const c = w.cols, I = k => c.indexOf(k), rows = w.rows, t0 = w.td;
+  const pts = rows.map(r => ({ x: r[I("t")] - t0, vs: r[I("vs")], h: r[I("radar")], landed: r[I("landed")] }));
+  const W = 1000, H = 300, L = 48, R = 48, T = 14, B = 34;
+  const xmin = Math.min(-15, pts[0].x), xmax = Math.max(3, pts[pts.length - 1].x);
+  const vmin = Math.min(-8, ...pts.map(p => p.vs)), vmax = Math.max(2, ...pts.map(p => p.vs));
+  const hs = pts.filter(p => p.h != null && p.h < 200).map(p => p.h), hmax = Math.max(10, ...hs);
+  const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R);
+  const Yv = v => T + (vmax - v) / (vmax - vmin) * (H - T - B);
+  const Yh = h => T + (1 - h / hmax) * (H - T - B);
+  const vis = pts.filter(p => p.x >= xmin && p.x <= xmax);
+  const line = (f, sel) => vis.filter(sel).map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${f(p).toFixed(1)}`).join("");
+  let grid = "";
+  const span = vmax - vmin, step = [1, 2, 5, 10, 20, 50].find(s => span / s <= 9) || 100;
+  for (let v = Math.ceil(vmin / step) * step; v <= vmax; v += step)
+    grid += `<line x1="${L}" x2="${W - R}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="#1f2824"/><text x="${L - 6}" y="${Yv(v) + 4}" text-anchor="end" fill="#6f8475" font-size="12">${v}</text>`;
+  for (let x = Math.ceil(xmin / 5) * 5; x <= xmax; x += 5)
+    grid += `<text x="${X(x)}" y="${H - 12}" text-anchor="middle" fill="#6f8475" font-size="12">${x === 0 ? "touchdown" : x + " s"}</text>`;
+  const ground = vis.filter(p => p.landed).map(p => `<rect x="${X(p.x) - 1}" y="${H - B}" width="3" height="5" fill="#3cff6e"/>`).join("");
+  const m = (l && l.m) || {};
+  box.innerHTML = `<div class="trace"><h3>${esc(shipName(l && l.ship))} · ${esc(placeName(l && l.place))} · ${when(l.t)}</h3>
+    <p>V/S at touchdown ${fix(m.vs, 2)} m/s · peak sink ${fix(m.peak_sink, 1)} · drift ${fix(m.side, 1)} m/s · approach ± ${fix(m.approach_sd, 2)}
+       · ${rows.length} samples at ${Math.round(m.rate_hz || 0)} /s${m.rate_hz != null && m.rate_hz < 10 ? " (coarse: an older recording)" : ""}</p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vertical speed and height above the gear over the last seconds before touchdown">
+      ${grid}<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - B}" stroke="#63d6ff" stroke-dasharray="4 4"/>
+      <line x1="${L}" x2="${W - R}" y1="${Yv(0)}" y2="${Yv(0)}" stroke="#2e3d36"/>
+      <path d="${line(p => Yh(p.h), p => p.h != null && p.h < 200)}" fill="none" stroke="#63d6ff" stroke-width="1.5" opacity=".6"/>
+      <path d="${line(p => Yv(p.vs), () => true)}" fill="none" stroke="#3cff6e" stroke-width="2.2"/>${ground}
+      <text x="${W - R + 6}" y="${T + 10}" fill="#63d6ff" font-size="12">${Math.round(hmax)} m</text>
+      <text x="${W - R + 6}" y="${H - B}" fill="#63d6ff" font-size="12">0 m</text>
+    </svg>
+    <div class="legend"><span><i style="background:#3cff6e"></i>vertical speed (m/s, left)</span>
+      <span><i style="background:#63d6ff;opacity:.6"></i>height above the gear (right)</span>
+      <span><i style="background:#3cff6e;height:5px;width:5px"></i>on the ground</span></div></div>`;
+  box.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+}
+
+$("reload").addEventListener("click", load);
+$("showRepos").addEventListener("change", renderFlights);
+$("showCrew").addEventListener("change", renderFlights);
+$("landings").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) showTrace(tr.dataset.id); });
+$("landings").addEventListener("keydown", e => { const tr = e.target.closest("tr[data-id]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showTrace(tr.dataset.id); } });
+setInterval(() => { if (!document.hidden && data && data.on) load(); }, 30000);
+load();
+</script>
+</body>
+</html>
