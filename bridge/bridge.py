@@ -524,7 +524,7 @@ def serve_page(connection, request):
 LAYOUT_FILE = "cockpit-layout.json"      # in the app's data folder; missing = DEFAULT_LAYOUT
 DEFAULT_LAYOUT = {"windows": [
     {"id": "cockpit", "name": "Two MFDs on a 1920x720 display (Cougars)", "info": True, "screens": [
-        {"id": "L", "set": "systems", "home": "PWR", "x": 30, "y": 0, "size": 720, "device": "b351"},
+        {"id": "L", "set": "systems", "home": "SHIP", "x": 30, "y": 0, "size": 720, "device": "b351"},
         {"id": "R", "set": "flight", "home": "FLT", "x": 1170, "y": 0, "size": 720, "device": "b352"}]}]}
 layout_logged = {"err": None}             # last layout file problem logged (so a page reloading can't flood the log)
 layout_lock = threading.Lock()            # the app (Setup) and the bridge (adjust mode saves) both write the file
@@ -1103,13 +1103,19 @@ async def fake_loop():
         dep = "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"
         gear = dep + ("DEPLOYED" if ralt < 100 else "RETRACTED" if ralt > 140 else ("DEPLOYING" if t < 35 else "RETRACTING"))
         ann = lambda s: "ANNUNCIATOR_STATE_" + s
+        vs = -max(2.4, 13.7 * (1 - t / 35) ** 0.6) if t < 35 else (0.0 if t < 45 else 18.0)    # eases in to a firm touchdown
+        hit = 47 <= t < 50                                     # shot at on the way out: left shield down, then recovering
+        left = 1.0 if t < 47 else 0.3 if t < 51 else min(1.0, 0.3 + (t - 51) * 0.1)
         frame = {   # same shape as a real 4.10 frame (see a capture from the 315p)
             "vehicle": {"state": {
                 "name": "FAKE_315p_000000000000", "class_name": "FAKE_315p", "type": "VEHICLE_TYPE_SPACESHIP",
                 "lights_enabled": True,
                 "annunciators": {"pwr": ann("NOMINAL"), "wpn": ann("NOMINAL"), "thr": ann("NOMINAL"), "shld": ann("NOMINAL"),
                                  "cool": ann("MINOR_ON" if int(t) % 20 < 5 else "NOMINAL"), "qdrv": ann("OFF"), "radr": ann("NOMINAL"),
-                                 "prox": ann("MINOR_ON" if 0 < ralt < 25 else "NOMINAL"), "hit": ann("NOMINAL"), "misl": ann("NOMINAL")},
+                                 "prox": ann("MINOR_ON" if 0 < ralt < 25 else "NOMINAL"), "hit": ann("MAJOR_FLASHING" if hit else "NOMINAL"), "misl": ann("NOMINAL")},
+                "shields": {"level": (3 + left) / 4, "faces": [1.0, 1.0, left, 1.0]}, "health": 1.0,
+                "doors": {"open_state": "DOOR_OPEN_STATE_CLOSED", "lock_state": "DOOR_LOCK_STATE_UNLOCKED"},
+                "master_mode": {"mode": "VEHICLE_MASTER_MODE_SCM", "spooled": True},
                 "flight": {
                     "state": {"is_landed": ralt == 0, "gear": gear},
                     "settings": {"ifcs_coupled": {"enabled": True, "active": True}, "ifcs_esp": {"enabled": True},
@@ -1117,9 +1123,10 @@ async def fake_loop():
                                  "ifcs_proximity_assist": {"enabled": True}, "ifcs_stability": {"enabled": True, "active": True},
                                  "ifcs_wind_compensation": {"enabled": True, "active": True},
                                  "ifcs_core": {"enabled": True, "active": True}},
-                    "instruments": {"speed": 4 + ralt / 8, "radar_altitude": ralt if ralt > 0 else 2.37,
+                    "instruments": {"speed": 0.0 if ralt == 0 else 2.5 + max(-vs, 0) * (ralt > 1) + ralt / 4, "radar_altitude": ralt if ralt > 0 else 2.37,
                                     "altitude": 3.4028235e38,
-                                    "vertical_speed_indicator": -8.0 if t < 35 else (0.0 if t < 45 else 18.0),
+                                    "vertical_speed_indicator": vs, "hydrogen_fuel": 0.94, "quantum_fuel": 0.75,
+                                    "g_meter": {"current": 1.0, "max": 7.4},
                                     "heading": 0.0035},
                 },
                 "power": {"powerplants": True, "engines": True, "weapons": True, "coolers": True, "life_support": True,
@@ -1133,7 +1140,9 @@ async def fake_loop():
                                             [{"type": "COUNTERMEASURE_TYPE_DECOY", "amount": 48},
                                              {"type": "COUNTERMEASURE_TYPE_NOISE", "amount": 5}])},
             "actor": {"state": {"locomotion": "ACTOR_LOCOMOTION_STATE_" + ("SEATED" if phase != "foot" else "ON_FOOT"),
-                                "crew_role": "ACTOR_CREW_ROLE_" + ("GUNNER" if phase == "gunner" else "PILOT")},
+                                "crew_role": "ACTOR_CREW_ROLE_" + ("GUNNER" if phase == "gunner" else "PILOT"),
+                                "location": {"hierarchy": [{"id": "Fake4", "display_name": "microTech"},
+                                                           {"id": "Fake4_City", "display_name": "New Babbage"}]}},
                       "vitals": {"heart_rate": 60 + 2 * math.sin(t), "body_temperature": {"current": 36.5, "max": 40.0},
                                  # on foot = outside on a Daymar-like moon (values from a real recording)
                                  "pressure": 0.01 if phase == "foot" else 1.0, "gravity": 0.36 if phase == "foot" else 1.0},
@@ -1142,6 +1151,7 @@ async def fake_loop():
         }
         if phase == "gunner":                               # light amp on for half of the turret phase
             frame["turret"] = {"light_amplification": True} if lt >= 105 else {}
+        frame["header"] = {"sequence": int((time.time() - t0) * 20) + 1}
         _count()
         frame["actor"]["state"]["uec_balance"] = "123"      # so the recorder's scrubbing gets exercised
         record(frame)

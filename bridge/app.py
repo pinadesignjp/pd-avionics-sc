@@ -1194,7 +1194,7 @@ PRESETS = (   # (label, screens) for a new cockpit window; no position = fitted,
     ("Two MFDs side by side (systems + flight)",
      [{"id": "L", "set": "systems", "device": ""}, {"id": "R", "set": "flight", "device": ""}]),
     ("One MFD: flight (FLT / IFCS / NAV)", [{"id": "flt", "set": "flight", "device": ""}]),
-    ("One MFD: systems (PWR / WPN / ALRT / BIO / GND)", [{"id": "sys", "set": "systems", "device": ""}]),
+    ("One MFD: systems (SHIP / CMBT / GND / SUIT / PWR)", [{"id": "sys", "set": "systems", "device": ""}]),
 )
 
 

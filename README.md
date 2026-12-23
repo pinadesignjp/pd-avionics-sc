@@ -142,9 +142,13 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
   **Jump points:** at a gateway, QT goes to a calm **JUMP POINT** standby; when the wormhole pulls you in it
   plays the transit — aperture, corridor, breakout — with the time remaining estimated from your own past
   transits on that route. A transit that throws you out is logged as one.
-- **Systems:** **PWR** (power systems), **WPN** (weapons, decoys, noise, gimbals), **ALRT** (the ship's
-  warning lights), **BIO** (health, oxygen, food and water with time-to-low; comes up when you stand up) and
-  **GND** (ground under track: what's under and behind you while you land — comes up on approach).
+- **Systems:** the top of every page stays put: **shields, hull, hydrogen and quantum fuel**, and under them an
+  **alert line** that is empty as long as nothing is wrong (WPN OFF, a low shield face, HIT, MISSILE, the ship's
+  caution lights). Below it, one page at a time: **SHIP** (shield faces, systems, master mode, where you are, and
+  a quantum range estimated from your own past jumps in that ship), **CMBT** (shield faces, HIT / MISSILE kept
+  until you CLEAR them, weapons, decoys, noise, gimbals), **GND** (ground under track: what's under and behind you
+  while you land; comes up on approach), **SUIT** (health, oxygen, food and water with time-to-low; comes up
+  when you stand up) and **PWR** (every power system, and the power keys).
 - **Pilot tools:** the bottom-right button of every systems page, **TOOLS**, opens a timer panel over the
   page: your **flight time** (starts on take-off, stops on landing) and a **stopwatch or countdown** — START /
   STOP, RESET, UP/DN, and TMR + / − for the countdown time (1 to 60 minutes). The countdown drains a bar, turns
