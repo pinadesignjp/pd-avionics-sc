@@ -103,7 +103,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const KINDS = { takeoff: ["Take-off", "var(--cyan)"], landing: ["Landing", "var(--ok)"], qt: ["Quantum", "var(--violet)"],
+const KINDS = { takeoff: ["Take-off", "var(--cyan)"], landing: ["Landing", "var(--ok)"], qt: ["Quantum", "var(--violet)"], jump: ["Jump point", "#ff6ad5"],
                 seat: ["Seat", "var(--dim)"], power: ["Power", "var(--amber)"], hull: ["Hull damage", "var(--red)"] };
 const SPEEDS = [0.25, 0.5, 1, 2, 5, 10];
 let ws = null, seq = 0, files = [], rec = null, ps = null, dragging = false, lastSeek = 0, pendingSeek = null;

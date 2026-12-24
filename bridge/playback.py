@@ -63,7 +63,7 @@ class Recording:
         seated = power = qt = hull = ship = None
         n_landings, touched, down = 0, {}, []
         self._where = None
-        qt_mark = None
+        qt_mark, system, g_high, g_was = None, None, None, 0.0
         with open(path, "rb") as f:
             for raw in f:
                 start, off = off, off + len(raw)
@@ -83,6 +83,21 @@ class Recording:
                          if isinstance(h, dict) and h.get("display_name")]
                 if names:                                    # body > spot, like the logbook (the star level is skipped)
                     self._where = " › ".join(names[-2:]) if len(names) > 2 else names[-1]
+                # jump point transit: the G meter jumps to a frozen 150+ at the aperture (as the MFD's portal page
+                # sees it), then the star system changes. The marker goes at the aperture.
+                g = _g(st, "flight", "instruments", "g_meter", "current") if st else None
+                if isinstance(g, (int, float)):
+                    if g >= 150 and g_was < 150:
+                        g_high = rt
+                    g_was = g
+                if names:
+                    sysname = names[0]
+                    if system and sysname != system and st:
+                        at = g_high if g_high is not None and rt - g_high < 300 else rt
+                        short = lambda n: n[:-7] if n.endswith(" System") else n
+                        self._mark(at, "jump", f"Jump point · {short(system)} → {short(sysname)}", where=None)
+                        g_high = None
+                    system = sysname
                 loc = _g(frame, "actor", "state", "locomotion") or ""
                 now_seated = loc.endswith("SEATED") if loc else seated
                 name = st.get("name")
