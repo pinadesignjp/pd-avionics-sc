@@ -33,7 +33,9 @@ to you and report what was wrong, missing or hard to read.
 Press **RECORD** instead of START (or press it while the app runs). Play as usual; press **REC ● STOP**
 when you're done. The **Recordings** button opens the folder (`%APPDATA%\SC Telemetry\recordings`, files
 named `session-<date>-<time>.jsonl`). We can replay a recording exactly as it happened, which turns
-"the altitude key flickered at some point" into a fix.
+"the altitude key flickered at some point" into a fix. For landings or anything quick, set **Full detail**
+under Settings > Recordings first. Old recordings are removed once the folder passes its size limit
+(Settings, 2,000 MB by default), so copy any you want to keep somewhere else.
 
 - Your aUEC balance is **not** saved. The file does contain ship names and in-game entity ids.
 - Files get big (a few MB per 10 minutes) — **zip them** before sending; they shrink a lot.

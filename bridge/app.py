@@ -64,6 +64,9 @@ DEFAULT_SETTINGS = {"sc_dir": keys.SC_DIR_DEFAULT, "channel": "LIVE", "autostart
                     "mfd_direct_buttons": False,
                     # black box: the local flight log (opt-in; this PC only). Budget = size limit of its folder
                     "blackbox_enabled": False, "blackbox_budget_mb": 500,
+                    # RECORD: frames per second kept (5, or 20 = full detail) and the recordings folder's size limit
+                    # (oldest session files removed first; 0 = no limit)
+                    "record_rate": 5, "record_budget_mb": 2000,
                     # force feedback script (empty folder = the starcitizen-moza-ffb folder next to this one)
                     # ffb_stop_mode: "leave" = a running script finishes its session by itself (gear_ffb.py);
                     # "end" = STOP / quit / game gone ends it (scripts that never exit on their own, e.g. SC-FFB)
@@ -379,9 +382,20 @@ class App:
             argv += ["--passphrase", s["game_passphrase"]]
         if not s.get("deck_enabled", True):
             argv += ["--no-deck"]    # in-process (hub.py): no command line to leak from
+        argv += ["--record-rate", str(self._record_rate()), "--record-budget-mb", str(self._record_budget())]
         if record:
             argv += ["--record", record]
         return argv
+
+    def _record_rate(self):
+        r = self.store.settings.get("record_rate")
+        return r if r in bridge.RECORD_RATES else bridge.RECORD_RATES[0]
+
+    def _record_budget(self):
+        try:
+            return max(0, int(self.store.settings.get("record_budget_mb", 2000)))
+        except (TypeError, ValueError):
+            return 2000
 
     def _new_recording(self):
         return os.path.join(self.store.recordings, f"session-{time.strftime('%Y%m%d-%H%M%S')}.jsonl")
@@ -572,7 +586,13 @@ class App:
             if bridge.hub["recording"]:
                 self.hub.call(bridge.stop_recording)
             else:
-                self.hub.call(bridge.start_recording, self._new_recording())
+                rate, budget, path = self._record_rate(), self._record_budget(), self._new_recording()
+
+                def go():
+                    bridge.set_record_rate(rate)
+                    bridge.recorder["budget_mb"] = budget
+                    bridge.start_recording(path)
+                self.hub.call(go)
         elif not self.hub.running:
             self._restart(self._argv(record=self._new_recording()))
 
@@ -1627,6 +1647,21 @@ class Settings:
         tk.Label(w, text="Leave empty for Star Citizen 4.x. If you regenerate it in the game, paste the new one here.",
                  font=fs, fg=DIM, bg=BG).pack(anchor="w", padx=14, pady=(2, 0))
 
+        label("RECORDINGS (the RECORD button: test flights for bug reports)")
+        row = tk.Frame(w, bg=BG)
+        row.pack(fill="x", padx=14)
+        self.rec_rate = tk.IntVar(value=app._record_rate())
+        for rate, text in ((5, "Normal (5 frames/s)"), (20, "Full detail (~20/s, about 4x the size)")):
+            tk.Radiobutton(row, text=text, value=rate, variable=self.rec_rate, font=f, fg=TEXT, bg=BG, highlightthickness=0,
+                           selectcolor=PANEL, activebackground=BG, activeforeground=TEXT).pack(side="left", padx=(0, 12))
+        row = tk.Frame(w, bg=BG)
+        row.pack(fill="x", padx=14, pady=(4, 0))
+        tk.Label(row, text="Keep the folder under", font=f, fg=TEXT, bg=BG).pack(side="left")
+        self.rec_budget = tk.StringVar(value=str(app._record_budget()))
+        tk.Entry(row, textvariable=self.rec_budget, font=f, fg=TEXT, bg=PANEL, insertbackground=TEXT, relief="flat",
+                 highlightthickness=1, highlightbackground=LINE, width=7, justify="right").pack(side="left", padx=6, ipady=2)
+        tk.Label(row, text="MB  (oldest recordings go first; 0 = no limit)", font=fs, fg=DIM, bg=BG).pack(side="left")
+
         label("STARTING")
         self.autostart = tk.BooleanVar(value=bool(s.get("autostart_bridge")))
         self.with_windows = tk.BooleanVar(value=winsys.start_with_windows())
@@ -1699,8 +1734,16 @@ class Settings:
         passphrase = self.passphrase.get().strip()
         changed = ((s["sc_dir"], s["channel"], s.get("game_passphrase", ""))
                    != (self.sc_dir.get().strip(), self.channel.get(), passphrase))
+        try:
+            budget = max(0, int(self.rec_budget.get().strip() or 0))
+        except ValueError:
+            self.note.configure(text="the recordings size limit must be a number of MB", fg=RED)
+            return
         s.update(sc_dir=self.sc_dir.get().strip() or keys.SC_DIR_DEFAULT, channel=self.channel.get(),
-                 game_passphrase=passphrase, autostart_bridge=bool(self.autostart.get()))
+                 game_passphrase=passphrase, autostart_bridge=bool(self.autostart.get()),
+                 record_rate=self.rec_rate.get(), record_budget_mb=budget)
+        bridge.set_record_rate(self.app._record_rate())        # the next RECORD uses them, no restart needed
+        bridge.recorder["budget_mb"] = budget
         try:
             self.app.store.save()
         except OSError as e:

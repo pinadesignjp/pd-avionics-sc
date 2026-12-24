@@ -113,7 +113,9 @@ Windows** if you like — it then opens minimised and ready when you sign in. In
 **Open the cockpit windows with START / DEMO**.
 
 **RECORD** starts the bridge with a recording, or starts/stops one while it runs — see
-[TESTING.md](TESTING.md). **Recordings** and **Full log** open those folders/files.
+[TESTING.md](TESTING.md). **Recordings** and **Full log** open those folders/files. In **Settings**, recordings can
+keep 5 frames per second (normal) or the full ~20 (about four times the size), and the folder has a size limit
+(2,000 MB unless you change it): past it, the oldest recordings are removed when a new one starts.
 
 ## Voice
 

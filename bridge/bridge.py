@@ -28,6 +28,9 @@ Options:
     --dry-run                    log key presses, don't send them
     --record FILE                also write frames to FILE (JSON lines, 5 per second, aUEC balance and
                                  player name removed)
+    --record-rate N              frames per second in recordings: 5 (default) or 20 (full detail, ~4x the size)
+    --record-budget-mb MB        keep the recordings folder under this size: the oldest session files go
+                                 when a recording starts and while it runs (0 = no limit)
     --replay FILE                play a recording instead of the game (for working on pages without SC)
     --speed N                    replay speed (default 1 = real time); --start SECONDS to skip ahead
     --loop N                     replay only N seconds from --start, over and over (photo mode)
@@ -86,7 +89,8 @@ panels = set()                     # Stream Deck settings panels (catalog only, 
 turned_away = set()                # Stream Deck plugins closed because the module is off (no disconnect line)
 config = {"dry": False, "binds": {}, "passphrase": "", "deck": True, "deck_refused": False}
 press_lock = None                  # asyncio.Lock, made in run(): one keypress sequence at a time
-recorder = {"file": None, "last": 0.0, "every": 0.2, "n": 0}
+recorder = {"file": None, "last": 0.0, "every": 0.2, "n": 0, "budget_mb": 0}
+RECORD_RATES = (5, 20)                       # frames per second a recording keeps (the game sends ~20)
 last_press = {}                    # action -> time; the same action twice within DEDUPE_S counts once
 DEDUPE_S = 0.25                    # (two open panel pages would otherwise both send every Cougar press)
 latest = {"status": "starting"}        # last message sent, so a page that connects late gets it at once
@@ -150,13 +154,51 @@ def log(msg):
             pass
 
 
+def set_record_rate(per_s):
+    recorder["every"] = 1.0 / (per_s if per_s in RECORD_RATES else RECORD_RATES[0])
+
+
+def prune_recordings(keep=None):
+    """Keep the recordings folder under recorder["budget_mb"]: the oldest session-*.jsonl files go first, never
+    the one being written. 0 = no limit. Returns how many were removed."""
+    budget = recorder["budget_mb"] * 1024 * 1024
+    folder = os.path.dirname(os.path.abspath(keep or hub["recording"] or "")) if (keep or hub["recording"]) else None
+    if not budget or not folder or not os.path.isdir(folder):
+        return 0
+    files = []
+    for name in os.listdir(folder):
+        p = os.path.join(folder, name)
+        if name.startswith("session-") and name.endswith(".jsonl") and os.path.isfile(p):
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            files.append((st.st_mtime, st.st_size, p))
+    total, gone = sum(f[1] for f in files), 0
+    keep = os.path.abspath(keep) if keep else None
+    for _, size, p in sorted(files):
+        if total <= budget:
+            break
+        if keep and os.path.abspath(p) == keep:
+            continue
+        try:
+            os.remove(p)
+        except OSError:
+            continue
+        total -= size
+        gone += 1
+        log(f"recordings over {recorder['budget_mb']} MB: removed the oldest, {os.path.basename(p)}")
+    return gone
+
+
 def start_recording(path):
     """Write frames to path from now on (also while running). Call on the bridge's own thread."""
     stop_recording()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     recorder.update(file=open(path, "a", encoding="utf-8"), last=0.0, n=0)
     hub["recording"] = os.path.abspath(path)
-    log(f"recording frames (5/s, no aUEC) to {hub['recording']}")
+    log(f"recording frames ({round(1 / recorder['every'])}/s, no aUEC) to {hub['recording']}")
+    prune_recordings(keep=hub["recording"])
 
 
 def stop_recording():
@@ -894,6 +936,8 @@ def record(frame):
     recorder["n"] += 1
     if recorder["n"] % 25 == 0:
         f.flush()
+    if recorder["budget_mb"] and recorder["n"] % 6000 == 0:     # a long session: check the folder now and then
+        prune_recordings(keep=hub["recording"])
 
 
 async def handle_press(ws, action, ctx=None):
@@ -1268,6 +1312,8 @@ def parse_args(argv=None):
     ap.add_argument("--actionmaps", default=None)
     ap.add_argument("--sc-dir", default=None)
     ap.add_argument("--record", default=None)
+    ap.add_argument("--record-rate", type=int, default=RECORD_RATES[0])
+    ap.add_argument("--record-budget-mb", type=int, default=0)
     ap.add_argument("--replay", default=None)
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--start", type=float, default=0.0)
@@ -1337,6 +1383,8 @@ async def _run(args, here):
     if args.dry_run:
         log("TEST MODE: presses are logged, no keys are sent")
 
+    set_record_rate(args.record_rate)
+    recorder["budget_mb"] = max(0, args.record_budget_mb)
     if args.record:                                  # only once the bridge can actually run
         start_recording(args.record)
 
