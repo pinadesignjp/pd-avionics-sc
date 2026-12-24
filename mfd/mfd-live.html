@@ -834,12 +834,17 @@ function overlay() {
 // screens belong to the ship, so they don't light up because you stood up. The SUIT page is yours, not the ship's,
 // and stays lit; brightness, the tools popup, timers and the message line keep working. Setting: hub.power_off_look.
 const COLD_DELAY_MS = 1500;                    // from a running ship only: a flicker or a power cycle doesn't blank them
-const cold = { since: 0, ship: null, foot: false, powered: false, quick: false };
+const cold = { since: 0, ship: null, foot: false, powered: false, quick: false, standby: false };
+// A parked or freshly claimed ship can have its power plant idling (power plant + coolers, maybe life support) with
+// nothing else on: the cockpit is dark in the game, so the screens stay dark too and say STANDBY (2026-12-24, 315p
+// after a claim). Powered = the plant plus any of these; a real power-up switches several on at once.
+const POWERED_BY = ["engines", "shield_generators", "sensors", "weapons"];
 function trackCold() {                         // every frame
   const loc = g("actor.state.locomotion") || "", seated = loc.endsWith("SEATED"), v = g("vehicle.state");
   if (v && V("name")) cold.ship = V("name");
   if (!seated) cold.ship = null;
-  const powered = seated && !!v && !!pw("powerplants");
+  const plant = seated && !!v && !!pw("powerplants"), powered = plant && POWERED_BY.some(k => pw(k));
+  cold.standby = plant && !powered;
   const off = !!loc && !powered;               // no actor data at all (loading, spawning): leave the screens alone
   if (!off) { Object.assign(cold, { since: 0, foot: false, powered }); return; }
   if (!cold.since) Object.assign(cold, { since: performance.now(), quick: !cold.powered });
@@ -851,11 +856,13 @@ const isCold = sid => !!cold.since && (cold.quick || performance.now() - cold.si
 function coldView() {
   if (cold.foot) return `<div class="cold"><div class="st">NOT SEATED</div></div>`;
   const air = g("vehicle.state") && !V("flight.state.is_landed");
+  if (cold.standby) return `<div class="cold">${cold.ship ? `<div class="nm">${esc(cold.ship.toUpperCase())}</div>` : ""}
+    <div class="st${air ? " warn" : ""}">STANDBY</div><small>power plant idling, systems off</small></div>`;
   return `<div class="cold">${cold.ship ? `<div class="nm">${esc(cold.ship.toUpperCase())}</div>` : ""}
     <div class="st${air ? " warn" : ""}">POWER OFF</div><small>MASTER · press twice to power up</small></div>`;
 }
 const COLD_KEYS = {
-  16: { label: "MASTER", sub: () => (st.armed === "master" ? "PRESS AGAIN" : "OFF"), guarded: "master", action: "v_power_toggle" },
+  16: { label: "MASTER", sub: () => (st.armed === "master" ? "PRESS AGAIN" : cold.standby ? "STBY" : "OFF"), guarded: "master", action: "v_power_toggle" },
 };
 
 const BODY = {

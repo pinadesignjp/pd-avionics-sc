@@ -161,7 +161,8 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
   NEWER for the last ten. In TOOLS, **SHOW** picks what a landing does: LINE, CARD (opens by itself) or OFF.
   Only as the pilot, after at least 1 km of flight or a jump; kept in memory until the app closes.
 - **Power off:** sitting in the seat with the ship's power off, the screens go nearly dark like real avionics:
-  the ship's name, POWER OFF and a **MASTER** button (press twice) to power up. On foot they stay dark too (the
+  the ship's name, POWER OFF (or STANDBY while only the power plant idles, as in a freshly claimed ship) and a
+  **MASTER** button (press twice) to power up. On foot they stay dark too (the
   SUIT page stays lit: that's your suit, not the ship). Brightness, the pilot tools and timers keep working. In TOOLS, **PWR OFF** switches between DARK and LIT (screens as usual).
 - **Rockers / dials** in the corners of the unit: the bottom-left one (BRT on a Cougar) sets that screen's
   brightness, the bottom-right one (CON) the countdown time while the pilot tools are open. Cougars work as they
