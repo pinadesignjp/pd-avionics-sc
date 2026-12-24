@@ -84,8 +84,21 @@ def place_of(frame):
             "jur": _g(loc, "jurisdiction", "display_name"), "armistice": bool(loc.get("armistice_zone"))}
 
 
-def ship_of(state):
-    return {"class": state.get("class_name"), "name": state.get("name"), "maker": state.get("manufacturer")}
+def seat_of(frame):
+    """("ESPR_Prowler_Utility_Seat_Pilot", "1011250869656") from the actor's seat_name, or (None, None). The number is
+    the seat's entity id: the same hull kept it across sessions and servers (2026-12-22 / -24); after a claim it may
+    change (not seen yet). Kept so stats can be per hull later; nothing uses it yet."""
+    name = _g(frame, "actor", "state", "seat_name") or ""
+    head, _, tail = name.rpartition("_")
+    return (head, tail) if head and tail.isdigit() else (None, None)
+
+
+def ship_of(state, frame=None):
+    d = {"class": state.get("class_name"), "name": state.get("name"), "maker": state.get("manufacturer")}
+    seat, sid = seat_of(frame) if frame else (None, None)
+    if sid:
+        d["seat"], d["seat_id"] = seat, sid
+    return d
 
 
 def short_role(frame):
@@ -317,12 +330,12 @@ class BlackBox:
             self._write("place", t, **p)
 
         # seat
-        seat = (st.get("class_name"), short_role(frame)) if st else None
+        seat = (st.get("class_name"), short_role(frame), seat_of(frame)[1]) if st else None   # a new hull = a new seat
         if seat != self.seat:
             if self.seat:
                 self._write("seat_out", t)
             if seat:
-                self._write("seat_in", t, ship=ship_of(st), role=seat[1])
+                self._write("seat_in", t, ship=ship_of(st, frame), role=seat[1])
             self.seat = seat
 
         # quantum travel
@@ -383,7 +396,7 @@ class BlackBox:
         st = _g(frame, "vehicle", "state") or {}
         fid = time.strftime("%Y%m%d-%H%M%S", time.localtime(start)) + "-" + uuid.uuid4().hex[:4]
         first = next((r for r in self.buf if r[0] >= start), None)
-        f = {"id": fid, "start": start, "ship": ship_of(st), "role": short_role(frame), "from": self.place,
+        f = {"id": fid, "start": start, "ship": ship_of(st, frame), "role": short_role(frame), "from": self.place,
              "dist": 0.0, "max_spd": 0.0, "max_g": 0.0, "hull_min": 1.0, "atmo_s": 0.0, "qt_s": 0.0,
              "jumps": 0, "qt_m": 0.0, "landings": 0,
              "h2_start": first[10] if first else None, "qfuel_start": first[11] if first else None,
