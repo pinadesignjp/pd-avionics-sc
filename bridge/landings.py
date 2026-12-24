@@ -1,7 +1,7 @@
 """Landings: measures each touchdown while you fly, for the MFD's landing message and card.
 
 Works without the black box: the last KEEP landings are held in memory and are gone when the app quits.
-Measurements only, no grades. No I/O and no clock of its own: feed it frames with a time.
+Measured here; the grade comes from grades.py (the same rule as the logbook). No I/O and no clock of its own: feed it frames with a time.
 
 What counts as a landing worth telling about: you're the pilot, and the flight before it covered at least
 REPOSITION_M or a quantum jump (shuffling around a hangar doesn't count). When a flight starts and ends is the
@@ -13,6 +13,8 @@ flight timer's decision (timers.py), so both always agree.
 """
 import math
 from collections import deque
+
+import grades
 
 KEEP = 10                  # landings held
 REPOSITION_M = 1000.0      # shorter flights (outside quantum) are repositioning
@@ -50,6 +52,7 @@ class LandingWatch:
 
     def _new_flight(self):
         self._dist, self._jumped, self._open, self._touches = 0.0, False, None, []
+        self._hull_before = self._hull_min = None
 
     def update(self, frame, now, flight_event=None):
         """Feed every frame. True when the list changed."""
@@ -76,6 +79,11 @@ class LandingWatch:
             self._jumped = True
         elif not landed:
             self._dist += speed * dt
+        hull = _reading(state, "health")
+        if self._open and hull is not None:
+            self._hull_min = hull if self._hull_min is None else min(self._hull_min, hull)
+        elif not landed and hull is not None:
+            self._hull_before = hull                             # the last reading in the air before a touch
         self._buf.append((now, vs, math.sqrt(max(0.0, speed * speed - vs * vs)), landed))
         while self._buf and now - self._buf[0][0] > TRACE_S + 5:
             self._buf.popleft()
@@ -121,8 +129,13 @@ class LandingWatch:
 
     def _fill(self):
         worst = max(self._touches, key=lambda x: x["sink"])      # the hardest touch counts, not the soft one after a bounce
+        lost = (max(0.0, self._hull_before - self._hull_min)
+                if self._hull_before is not None and self._hull_min is not None else 0.0)
         self._open.update(sink=round(worst["sink"], 2), drift=round(worst["drift"], 2),
-                          peak=round(max(x["peak"] for x in self._touches), 2), bounces=len(self._touches) - 1)
+                          peak=round(max(x["peak"] for x in self._touches), 2), bounces=len(self._touches) - 1,
+                          hull_lost=round(lost, 4))
+        g = grades.grade(worst["sink"], worst["drift"], len(self._touches) - 1, lost)
+        self._open.update(grade=g["g"], why=g["why"])
 
     def _close(self, state, frame, now, on_ground):
         """The flight timer called it: down for good (or the flight ended some other way)."""

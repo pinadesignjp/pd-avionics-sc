@@ -235,8 +235,10 @@ the ground's elevation), plus a short recording around each touchdown. DEMO flig
 the last 30 days), every flight with its route, and every landing — click one to see its trace. The filter bar
 at the top narrows everything at once: a period, a ship, pilot or crew seats, a place (a system, a planet or moon,
 or one spot) and armistice or not; the address keeps your filters, so a bookmark brings the same view back.
-Landings are measured, not graded yet: grades come once there's enough data to tune them. After a bounce the
-hardest touch counts, the same as on the MFD.
+Every landing as pilot gets a grade, **S A B C D** (beta): sink rate sets the letter (S up to 0.5 m/s, A 1.5,
+B 3, C 6, D above), sideways drift over 2 and over 5 m/s and every bounce cost a letter each, and a touchdown that
+costs hull is **DMG**. The MFD's landing message shows the same grade. After a bounce the hardest touch counts.
+Grades are worked out when shown, so when the bands are tuned, your whole log is regraded.
 
 The files are in `%APPDATA%\SC Telemetry\blackbox` (**Folder** opens it, e.g. to back it up). Past 500 MB the
 oldest touchdown recordings and flight tracks are removed; the log itself is kept. Old recordings can be added with

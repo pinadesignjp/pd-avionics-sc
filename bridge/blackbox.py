@@ -26,6 +26,7 @@ import shutil
 import time
 import uuid
 
+import grades
 import timers
 
 RULES = 1                  # bump when what's decided changes (take-off / landing rules, REPOSITION_M ...)
@@ -44,7 +45,7 @@ G_STEP = 4.0               # ... and so is a value this far from the frame befor
 G_MUTE_S = 120.0           # after an impossible reading, G is ignored this long (a jump point transit reads 204 G,
                            # then a slowly falling 43 ... 24 G for the rest of the ~90 s transit)
 
-MEASURE_V = 2              # bump when measure() changes; older landings are measured again from their windows
+MEASURE_V = 3              # bump when measure() changes; older landings are measured again from their windows
 SINK_S = 0.5               # sink at touchdown = mean over this long in the air before the ground flag (as landings.py)
 SETTLED_S = 10.0           # a touch this soon before the next one was a bounce of the same landing (as landings.py)
 QT_TRAVELING = "QUANTUM_TRAVEL_STATE_TRAVELING"
@@ -196,6 +197,11 @@ def measure(rows, td):
         m["approach_vs"] = round(mean, 2)
         m["approach_sd"] = round(math.sqrt(sum((v - mean) ** 2 for v in app) / len(app)), 2)
     m["bounces"] = len(touch) - 1
+    HULL = SAMPLE_COLS.index("hull")      # hull lost on touchdown: just before the first touch vs the lowest after it
+    pre = [r[HULL] for r in rows if r[T] < first - 0.001 and r[HULL] is not None][-3:]
+    post = [r[HULL] for r in rows if r[T] >= first - 0.002 and r[HULL] is not None]
+    if pre and post:
+        m["hull_lost"] = round(max(0.0, max(pre) - min(post)), 4)
     td = touch[-1] - 0.002     # the after-part starts with the final touch's first ground frame
     after = [r for r in rows if r[T] >= td]
     if after:
@@ -537,6 +543,10 @@ def logbook(folder):
     open_flights = [e for e in ev if e.get("ev") == "takeoff" and e.get("flight") not in done]
     landings = [e for e in ev if e.get("ev") == "landing"]
     remeasure(folder, landings)
+    for l in landings:                    # worked out on reading, never stored: new bands regrade the whole log
+        m = l.get("m") or {}
+        if l.get("role") == "PILOT" and m.get("vs") is not None:
+            l["grade"] = grades.grade(-m["vs"], m.get("side"), m.get("bounces"), m.get("hull_lost"))
     return {"v": 1, "folder": folder, "flights": flights, "open": open_flights, "measure_v": MEASURE_V,
             "landings": landings,
             "jumps": [e for e in ev if e.get("ev") == "qt_start"],

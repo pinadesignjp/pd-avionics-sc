@@ -47,6 +47,9 @@
   tbody tr:last-child td { border-bottom: none; }
   tr.click { cursor: pointer; } tr.click:hover td, tr.sel td { background: #13201b; }
   .dim { color: var(--dim); } .ok { color: var(--ok); } .warn { color: var(--amber); } .bad { color: var(--red); }
+  .grade { display: inline-block; min-width: 2.1em; text-align: center; font-weight: 700; border-radius: 3px; padding: 0 4px;
+           border: 1px solid currentColor; }
+  .beta { font-size: 11px; letter-spacing: .08em; color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; margin-left: 6px; }
   .tag { display: inline-block; font-size: 11px; letter-spacing: .08em; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--label); margin-left: 6px; }
   .tools { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: -2px 0 10px; color: var(--label); font-size: 14px; }
   .tools label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
@@ -125,8 +128,10 @@
 
   <section aria-labelledby="h-landings">
     <h2 id="h-landings">Landings</h2>
-    <div class="tools"><span>Measured, not graded yet. Sink = how fast you came down at touchdown (m/s); after a bounce the
-      hardest touch counts, as on the MFD. Drift = how fast you were moving sideways. Click a landing for its black box trace.</span></div>
+    <div class="tools"><span>Grades <span class="beta">BETA</span>: sink sets the letter (S up to 0.5 m/s, A 1.5, B 3, C 6,
+      D above); sideways drift over 2 and over 5 m/s and every bounce cost a letter each; hull lost on touchdown is DMG.
+      Pilot seat only. Sink = how fast you came down at touchdown (m/s); after a bounce the hardest touch counts, as on the
+      MFD. Drift = how fast you were moving sideways. Click a landing for its black box trace.</span></div>
     <div class="tablewrap"><table id="landings"></table></div>
     <div id="trace"></div>
   </section>
@@ -172,6 +177,10 @@ const vsClass = v => v == null ? "" : v > -2 ? "ok" : v > -4 ? "" : v > -6 ? "wa
 const GENTLE = 2;                                   // m/s: the shaded "gentle touchdown" band in the charts
 const sinkOf = vs => vs == null ? null : Math.max(0, -vs);
 const sinkClass = s => s == null ? "" : s < 2 ? "ok" : s < 4 ? "" : s < 6 ? "warn" : "bad";
+// grades come with the data (bridge/grades.py, same rule as the MFD), worked out fresh on every load
+const GRADE_CLS = { S: "ok", A: "ok", B: "", C: "warn", D: "bad", DMG: "bad" };
+const gradeHtml = l => l && l.grade ? `<span class="grade ${GRADE_CLS[l.grade.g] || ""}" title="${esc(
+    (l.grade.why || []).join(", ") || "sink rate")}">${l.grade.g}</span>` : `<span class="dim">–</span>`;
 const sinkTxt = vs => vs == null ? "–" : (Math.max(0, -vs)).toFixed(1);
 let traceSpan = 15;                                 // seconds before touchdown the trace shows (15 or the whole 30)
 
@@ -365,7 +374,7 @@ function renderFlights(V) {
       return `<tr><td>${whenShort(f.start)}</td><td>${esc(shipName(f.ship))}</td><td class="${f.role === "PILOT" ? "" : "dim"}">${esc(f.role || "–")}</td>
         <td>${a === b ? `${esc(a)} <span class="dim">(local)</span>` : `${esc(a)} <span class="dim">→</span> ${esc(b)}`}</td><td class="n">${hm(f.time_s)}</td><td class="n">${km(f.dist_m)}</td>
         <td class="n">${f.jumps ? `${f.jumps} · ${km(f.qt_m)}` : "–"}</td><td class="n">${fix(f.max_g, 1)}</td>
-        <td class="n ${sinkClass(sinkOf(vs))}">${vs == null ? "–" : "sink " + sinkTxt(vs) + " m/s"}</td><td class="dim">${esc(remarks)}</td></tr>`;
+        <td class="n ${sinkClass(sinkOf(vs))}">${vs == null ? "–" : `${l.grade ? gradeHtml(l) + " " : ""}sink ${sinkTxt(vs)} m/s`}</td><td class="dim">${esc(remarks)}</td></tr>`;
     }).join("") + "</tbody>";
 }
 
@@ -374,12 +383,12 @@ function renderLandings(V = lastV) {
   lastV = V;
   const rows = V.landings.slice().reverse(), repos = V.repos;
   if (!rows.length) { $("landings").innerHTML = `<tbody><tr><td class="empty">${data.landings.length ? "No landings match these filters." : "No landings yet."}</td></tr></tbody>`; return; }
-  $("landings").innerHTML = `<thead><tr><th>Touchdown</th><th>Ship</th><th>Place</th><th class="n">Elevation</th><th>Zone</th>
+  $("landings").innerHTML = `<thead><tr><th>Touchdown</th><th>Grade</th><th>Ship</th><th>Place</th><th class="n">Elevation</th><th>Zone</th>
     <th class="n">Sink</th><th class="n">Peak sink</th><th class="n">Drift</th><th class="n">Approach ±</th><th class="n">Bounces</th>
     <th class="n">Slide</th><th class="n">Data</th></tr></thead><tbody>` + rows.map(l => {
       const m = l.m || {}, p = l.place || {};
       return `<tr class="click${selected === l.landing ? " sel" : ""}" data-id="${esc(l.landing)}" tabindex="0">
-        <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}${l.old_rules ? `<span class="tag" title="Measured with older rules and no trace kept to measure it again">old rules</span>` : ""}</td><td>${esc(shipName(l.ship))}</td>
+        <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}${l.old_rules ? `<span class="tag" title="Measured with older rules and no trace kept to measure it again">old rules</span>` : ""}</td><td>${gradeHtml(l)}</td><td>${esc(shipName(l.ship))}</td>
         <td>${esc(placeName(p))}</td><td class="n">${m.elev_m == null ? "–" : Math.round(m.elev_m) + " m"}</td>
         <td class="dim">${p.path ? (p.armistice ? "armistice" : "armistice off") : "–"}</td>
         <td class="n ${sinkClass(sinkOf(m.vs))}">${sinkTxt(m.vs)}</td><td class="n ${sinkClass(sinkOf(m.peak_sink))}">${sinkTxt(m.peak_sink)}</td>
@@ -464,10 +473,9 @@ async function showTrace(id) {
   g += `<path d="${path(p => Ys(p.sink), () => true)}" fill="none" stroke="#3cff6e" stroke-width="2.6"/>`;
   g += vis.filter(p => p.landed).map(p => `<rect x="${X(p.x) - 1}" y="${H - B}" width="3" height="5" fill="#3cff6e"/>`).join("");
   const m = (l && l.m) || {}, sk = sinkOf(m.vs);
-  const verdict = sk == null ? "" : sk < GENTLE ? "gentle" : sk < 4 ? "firm" : sk < 6 ? "hard" : "very hard";
   box.innerHTML = `<div class="trace"><div class="bar"><h3>${esc(shipName(l && l.ship))} · ${esc(placeName(l && l.place))} · ${when(l.t)}</h3>
       <button type="button" id="span">${traceSpan === 15 ? "Show the whole 30 s" : "Last 15 s only"}</button></div>
-    <p>Touched down at <b class="${sinkClass(sk)}">${sk == null ? "–" : sk.toFixed(1)} m/s sink</b>${verdict ? ` (${verdict})` : ""} while drifting
+    <p>${l && l.grade ? `Grade ${gradeHtml(l)}<span class="beta">BETA</span>${l.grade.why && l.grade.why.length ? ` (${esc(l.grade.why.join(", "))})` : ""}. ` : ""}Touched down at <b class="${sinkClass(sk)}">${sk == null ? "–" : sk.toFixed(1)} m/s sink</b> while drifting
       <b>${fix(m.side, 1)} m/s</b> sideways${m.slide_s ? `, slid ${fix(m.slide_s, 1)} s` : ""}${m.bounces ? `, ${m.bounces} bounce${m.bounces > 1 ? "s" : ""}` : ""}.${
       m.bounces && m.hard_s ? ` The sink is the hardest touch, ${fix(-m.hard_s, 1)} s before the final one at ${sinkTxt(m.vs_last)} m/s.` : ""}
       ${l && l.remeasured ? `<span class="dim">Measured again with the current rules.</span>` : ""}

@@ -75,6 +75,8 @@
   .card .top { display: flex; justify-content: space-between; font-size: 14px; } .card .top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card .res { display: flex; justify-content: space-between; align-items: baseline; color: var(--val); font-size: 42px; margin: 4px 0 6px; line-height: 1.1; white-space: nowrap; }
   .card .res b { font-weight: normal; font-size: 26px; }
+  .card .res b.grade { font-size: 42px; }
+  b.grade { font-weight: bold; color: var(--val); } b.grade.ok { color: var(--ok); } b.grade.warn { color: var(--minor); } b.grade.bad { color: var(--major); }
   .card svg { display: block; width: 100%; height: 178px; } .card svg text { font-size: 12px; fill: var(--dim); }
   .card .three { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; line-height: 1.2; }
   .card .three b { display: block; font-weight: normal; font-size: 24px; color: var(--val); } .card .three .warn b { color: var(--minor); }
@@ -470,7 +472,10 @@ const TOOLS_IDLE_S = 20;      // the popup closes this long after its last key p
 // Message line: one line above the bottom keys, for things that happened (the alert line is for what is wrong).
 const MSG_TIMER_S = 10, MSG_LANDING_S = 10;   // how long a message stays
 const MSG_LATE_S = 60;        // a landing held back longer than this (HIT / MISSILE going on) isn't told any more
-const SINK_WORDS = [[2, "GENTLE"], [4, "FIRM"], [6, "HARD"], [Infinity, "VERY HARD"]];   // m/s; same words as the logbook
+// Landing grades come from the hub (bridge/grades.py, the same rule as the logbook): S A B C D, or DMG
+const GRADE_CLS = { S: "ok", A: "ok", B: "", C: "warn", D: "bad", DMG: "bad" };
+const gradeOf = x => (x && x.grade) || null;
+const gradeTag = x => gradeOf(x) ? `<b class="grade ${GRADE_CLS[x.grade] || ""}">${x.grade}</b>` : "";
 // Rockers / dials: up to four per unit, one in each corner (Cougar: GAIN top left, SYM top right, BRT bottom left,
 // CON bottom right), each with an up and a down button. Taught in adjust mode (R); a knob that clicks counts too.
 const ROCKERS = [["TL", 1], ["TL", -1], ["TR", 1], ["TR", -1], ["BL", 1], ["BL", -1], ["BR", 1], ["BR", -1]];   // slot order
@@ -2040,7 +2045,6 @@ const LAND_MODES = ["line", "card", "off"];
 const landMode = () => (hubSt && LAND_MODES.includes(hubSt.landing_message) ? hubSt.landing_message : "line");
 let lands = [];                                // from the hub, newest first
 const msg = { timers: {}, landSeen: 0, landUntil: 0, landHeld: 0 };
-const sinkWord = v => SINK_WORDS.find(([m]) => v < m)[1];
 function setLandings(items) {
   const old = lands[0] && lands[0].id, now = performance.now();
   lands = Array.isArray(items) ? items : [];
@@ -2086,8 +2090,8 @@ function msgLine(sid) {
   }
   if (what !== "landing" || sv[sid].tools === "landing") return "";
   const x = lands[0];
-  return `<div class="msg"><span>${x.final ? sinkWord(x.sink) : "TOUCHDOWN"}</span><span>${x.sink.toFixed(1)} m/s${x.final ? " sink" : ""}</span><span>${
-    !x.final ? "checking…" : x.bounces ? `${x.bounces} bounce${x.bounces > 1 ? "s" : ""}` : `drift ${x.drift.toFixed(1)}`}</span></div>`;
+  return `<div class="msg"><span>${x.final ? `LANDING ${gradeTag(x)}` : "TOUCHDOWN"}</span><span>${x.sink.toFixed(1)} m/s${x.final ? " sink" : ""}</span><span>${
+    !x.final ? "checking…" : x.why && x.why.length ? esc(x.why[0]) : `drift ${x.drift.toFixed(1)}`}</span></div>`;
 }
 function landingPanel(sid) {
   const w = sv[sid], x = lands[Math.min(w.landAt = Math.min(w.landAt || 0, Math.max(0, lands.length - 1)), lands.length - 1)];
@@ -2101,7 +2105,7 @@ function landingPanel(sid) {
     <text x="${x0}" y="${H - 3}">15 s before</text><text x="${W - 4}" y="${H - 3}" text-anchor="end">touchdown</text>
     <path d="${path(1)}" fill="none" stroke="var(--val)" stroke-width="2.5"/></svg>`;
   return `<div class="tools card"><div class="top"><span>LANDING · ${esc(short(x.ship))}</span><span>${lands.indexOf(x) + 1} of ${lands.length}</span></div>
-    <div class="res">${x.final ? sinkWord(x.sink) : "…"}<b>${x.sink.toFixed(1)} m/s sink</b></div>${svg}
+    <div class="res">${x.final ? gradeTag(x) || "—" : "…"}<b>${x.sink.toFixed(1)} m/s sink${x.why && x.why.length ? " · " + esc(x.why.join(", ")) : ""}</b></div>${svg}
     <div class="three"><div>DRIFT<b>${x.drift.toFixed(1)} m/s</b></div><div class="${x.bounces ? "warn" : ""}">BOUNCES<b>${x.bounces}</b></div><div>HARDEST<b>${x.peak.toFixed(1)} m/s</b></div></div>
     <div class="at">${esc(x.place || "no place name")}${x.elev_m == null ? "" : ` · ${Math.round(x.elev_m).toLocaleString("en-US")} m`}</div></div>`;
 }
@@ -2128,7 +2132,7 @@ function toolsPanel(sid) {                     // rows line up with their keys o
     <div class="row" style="top:12px"><em>FLIGHT · AUTO</em>${fl}</div>
     <div class="row" style="top:${(Math.max(80, y(8) - 58)).toFixed(0)}px"><em>TIMER</em>${tm}</div>
     <div class="row" style="top:${(y(9) - 26).toFixed(0)}px"><em>LAST LANDING</em><span>${
-      x ? `<span style="color:var(--val)">${sinkWord(x.sink)} · ${x.sink.toFixed(1)} m/s</span>${x.place ? " · " + esc(x.place) : ""}` : "none yet"}</span></div>
+      x ? `<span style="color:var(--val)">${gradeTag(x)} · ${x.sink.toFixed(1)} m/s</span>${x.place ? " · " + esc(x.place) : ""}` : "none yet"}</span></div>
     <div class="row" style="top:${(y(10) - 26).toFixed(0)}px;border:0"><em>AFTER A LANDING</em><span>${landMode().toUpperCase()} · ${how}</span></div>
   </div>`;
 }
