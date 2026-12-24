@@ -49,6 +49,7 @@
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td:first-child { width: 1%; color: var(--label); }
+  td.where { color: var(--dim); width: 1%; text-align: right; }
   tr { cursor: pointer; } tr:hover td { background: #13201b; } tr.here td { color: var(--cyan); }
   tbody tr:last-child td { border-bottom: none; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
@@ -150,7 +151,7 @@ function drawRec() {
   const sc = $("scrub");
   sc.max = rec.dur; sc.disabled = false;
   for (const b of document.querySelectorAll(".controls button")) b.disabled = false;
-  $("marks").innerHTML = rec.markers.map((k, i) => `<div class="mk" data-i="${i}" title="${esc(mmss(k.t) + " · " + k.text)}"
+  $("marks").innerHTML = rec.markers.map((k, i) => `<div class="mk" data-i="${i}" title="${esc(mmss(k.t) + " · " + k.text + (k.where ? " · " + k.where : ""))}"
       style="left:${(k.t / (rec.dur || 1) * 100).toFixed(3)}%;background:${(KINDS[k.kind] || [0, "var(--label)"])[1]}"></div>`).join("");
   const n = 6;
   $("ticks").innerHTML = Array.from({ length: n + 1 }, (_, i) => `<span>${mmss(rec.dur * i / n, false)}</span>`).join("");
@@ -158,7 +159,8 @@ function drawRec() {
   $("legend").innerHTML = Object.entries(KINDS).filter(([k]) => used.has(k))
     .map(([, [t, c]]) => `<span><i class="dot" style="background:${c}"></i>${t}</span>`).join("");
   $("markers").innerHTML = rec.markers.length ? rec.markers.map((k, i) => `<tr data-i="${i}"><td>${mmss(k.t)}</td>
-      <td><i class="dot" style="background:${(KINDS[k.kind] || [0, "var(--label)"])[1]}"></i>${esc(k.text)}</td></tr>`).join("")
+      <td><i class="dot" style="background:${(KINDS[k.kind] || [0, "var(--label)"])[1]}"></i>${esc(k.text)}</td>
+      <td class="where">${esc(k.where || "")}</td></tr>`).join("")
     : `<tr><td class="empty">No take-offs, landings or jumps in this one.</td></tr>`;
 }
 

@@ -62,6 +62,8 @@ class Recording:
         flight, watch = timers.FlightTimer(), landings.LandingWatch()
         seated = power = qt = hull = ship = None
         n_landings, touched, down = 0, {}, []
+        self._where = None
+        qt_mark = None
         with open(path, "rb") as f:
             for raw in f:
                 start, off = off, off + len(raw)
@@ -77,6 +79,10 @@ class Recording:
                 self.times.append(rt)
 
                 st = _g(frame, "vehicle", "state") or {}
+                names = [h.get("display_name") for h in (_g(frame, "actor", "state", "location", "hierarchy") or [])
+                         if isinstance(h, dict) and h.get("display_name")]
+                if names:                                    # body > spot, like the logbook (the star level is skipped)
+                    self._where = " › ".join(names[-2:]) if len(names) > 2 else names[-1]
                 loc = _g(frame, "actor", "state", "locomotion") or ""
                 now_seated = loc.endswith("SEATED") if loc else seated
                 name = st.get("name")
@@ -95,7 +101,11 @@ class Recording:
                 travelling = q.endswith("TRAVELING")
                 if travelling and not qt:
                     dest = _g(st, "quantum_travel", "destination") or ""
-                    self._mark(rt, "qt", "Quantum" + (f" · {dest}" if isinstance(dest, str) and dest else ""))
+                    self._mark(rt, "qt", "Quantum" + (f" · {dest}" if isinstance(dest, str) and dest else ""), where=None)
+                    qt_mark = self.markers[-1]
+                elif qt and not travelling and qt_mark is not None and qt_mark["text"] == "Quantum" and self._where:
+                    qt_mark["text"] = f"Quantum → {self._where}"   # no destination sent: say where it ended
+                    qt_mark = None
                 qt = travelling
                 h = st.get("health") if st else None
                 if isinstance(h, (int, float)):
@@ -107,24 +117,25 @@ class Recording:
                 if ev == "takeoff":
                     self._mark(rt, "takeoff", "Take-off")
                 elif ev == "landing":
-                    down.append(rt - timers.LANDING_HOLD_S)
+                    down.append((rt - timers.LANDING_HOLD_S, self._where))
                 if watch.update(frame, SIM_BASE + rt, ev) and watch.items:
                     x = watch.items[0]
-                    touched.setdefault(x.get("id"), rt)                # the marker goes at the first touch
+                    touched.setdefault(x.get("id"), (rt, self._where))  # the marker goes at the first touch
                     if x.get("final") and x.get("id") != n_landings:
                         n_landings = x.get("id")
-                        self._mark(touched[x.get("id")], "landing",
+                        self._mark(touched[x.get("id")][0], "landing", where=touched[x.get("id")][1], text=
                                    f"Landing {x.get('grade', '')} · {x.get('sink', 0):.1f} m/s".replace("  ", " "))
         graded = [m["t"] for m in self.markers if m["kind"] == "landing"]
-        for t in down:                       # landings the MFD doesn't grade (short hops, crew seats): still marked
+        for t, where in down:                # landings the MFD doesn't grade (short hops, crew seats): still marked
             if not any(abs(t - g) < 8 for g in graded):
-                self._mark(t, "landing", "Landing · short hop")
+                self._mark(t, "landing", "Landing · short hop", where=where)
         self.markers.sort(key=lambda m: m["t"])
         self.dur = self.times[-1] if self.times else 0.0
         self.frames = len(self.times)
 
-    def _mark(self, t, kind, text):
-        self.markers.append({"t": round(t, 2), "kind": kind, "text": text})
+    def _mark(self, t, kind, text, where=False):
+        self.markers.append({"t": round(t, 2), "kind": kind, "text": text,
+                             "where": self._where if where is False else where})
 
     def index_at(self, seconds):
         return min(max(0, bisect.bisect_left(self.times, seconds)), max(0, self.frames - 1))
