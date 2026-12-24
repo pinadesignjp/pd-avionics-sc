@@ -55,6 +55,15 @@
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
   .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--dim); font-size: 12px; margin: 4px 8px 0; }
   #markersBox { margin-top: 16px; max-height: 360px; overflow-y: auto; }
+  main.folded { grid-template-columns: 44px 1fr; }
+  #fold { background: none; border: 0; color: var(--label); font-size: 13px; letter-spacing: .18em; padding: 0; min-width: 0;
+          font-weight: 600; text-transform: uppercase; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; cursor: pointer; }
+  #fold:hover, #fold:focus-visible { color: var(--cyan); }
+  main.folded #files, main.folded #fold .word { display: none; }
+  main.folded #fold { writing-mode: vertical-rl; margin-top: 2px; padding: 10px 0; border: 1px solid var(--line); border-radius: 6px;
+                      width: 44px; justify-content: center; background: var(--panel); }
+  main.folded #fold .side { display: inline; }
+  #fold .side { display: none; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } #files { max-height: 260px; } }
 </style>
 </head>
@@ -63,7 +72,8 @@
   <header><h1>PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
 
   <section>
-    <h2>Recordings</h2>
+    <button type="button" id="fold" title="Show / hide the list of recordings" aria-expanded="true">
+      <span class="arrow">◂</span><span class="word">Recordings</span><span class="side">Recordings</span></button>
     <div class="box" id="files"><div class="empty">…</div></div>
   </section>
 
@@ -144,8 +154,16 @@ function drawFiles() {
     : `<div class="empty">No recordings yet. Press RECORD in the app before you fly.</div>`;
 }
 
+function fold(on) {                            // the list folds away once a recording is open, for a wider timeline
+  document.querySelector("main").classList.toggle("folded", on);
+  $("fold").setAttribute("aria-expanded", String(!on));
+  $("fold").querySelector(".arrow").textContent = on ? "▸" : "◂";
+}
+$("fold").onclick = () => fold(!document.querySelector("main").classList.contains("folded"));
+
 function drawRec() {
   drawFiles();
+  fold(true);
   $("name").textContent = fileLabel({ name: rec.name });
   $("meta").textContent = `${rec.ships.join(", ") || "no ship"} · ${mmss(rec.dur, false)} · ${rec.rate ?? "?"} frames/s`;
   const sc = $("scrub");
