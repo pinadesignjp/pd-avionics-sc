@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Player</title>
+<title>Data Player</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f12'/%3E%3Crect x='1.5' y='1.5' width='29' height='29' rx='5' fill='none' stroke='%2363d6ff' stroke-width='2'/%3E%3Ctext x='16' y='21.5' font-family='Arial,sans-serif' font-weight='700' font-size='14' fill='%2363d6ff' text-anchor='middle'%3Epd%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -45,7 +45,10 @@
   .speeds { display: inline-flex; gap: 4px; margin-left: auto; }
   .speeds button { min-width: 0; padding: 6px 9px; font-size: 13px; }
   .hint { color: var(--dim); font-size: 13px; margin-top: 8px; }
-  .hint kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--label); font: inherit; font-size: 12px; }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; padding-top: 10px;
+          border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  .keys span { white-space: nowrap; }
+  .keys kbd, .hint kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--label); font: inherit; font-size: 12px; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td:first-child { width: 1%; color: var(--label); }
@@ -69,7 +72,7 @@
 </head>
 <body>
 <main>
-  <header><h1>PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
+  <header><h1>DATA PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
 
   <section>
     <button type="button" id="fold" title="Show / hide the list of recordings" aria-expanded="true">
@@ -101,10 +104,16 @@
         <button id="bNextM" title="Next marker (])" disabled>marker ▸</button>
         <span class="speeds" id="speeds"></span>
       </div>
+      <div class="keys" aria-label="Keyboard">
+        <span><kbd>Space</kbd> play / pause</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> 5 s</span>
+        <span><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> 30 s</span>
+        <span><kbd>,</kbd> <kbd>.</kbd> one frame</span>
+        <span><kbd>[</kbd> <kbd>]</kbd> markers</span>
+      </div>
       <div class="hint">The cockpit windows follow along, so open them from the app. To make a clip, record the screen
-        (Snipping Tool: <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>, or OBS). Keys: <kbd>Space</kbd> play/pause ·
-        <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>Shift</kbd> 30 s · <kbd>,</kbd><kbd>.</kbd> one frame · <kbd>[</kbd><kbd>]</kbd> markers.
-        Nothing here goes into your logbook, and no keys are sent to the game.</div>
+        (Snipping Tool <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>, or OBS). Nothing here goes into your logbook,
+        and no keys are sent to the game.</div>
     </div>
     <div class="box" id="markersBox"><table><tbody id="markers"><tr><td class="empty">Markers appear when a recording is open.</td></tr></tbody></table></div>
   </section>

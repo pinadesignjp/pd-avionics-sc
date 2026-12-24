@@ -50,6 +50,7 @@ APP_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else 
 BG, PANEL, LINE = "#07090a", "#111614", "#1f2824"
 TEXT, LABEL, DIM, OFF = "#e6efe8", "#9fb8a4", "#6a7c6f", "#3a463c"
 GREEN, AMBER, RED = "#3cff6e", "#ffb000", "#ff4040"
+CYAN = "#63d6ff"
 
 DEFAULT_SETTINGS = {"sc_dir": keys.SC_DIR_DEFAULT, "channel": "LIVE", "autostart_bridge": False,
                     # Star Citizen 5.0's telemetry passphrase (Options > FOIP); sent to the game, never logged
@@ -244,6 +245,19 @@ class App:
                              justify="left", wraplength=490)
         self.hint.pack(fill="x")
 
+        # the two pages people come back for: big and on their own, not buried in a module row
+        dsec = self._section("FLIGHT DATA")
+        dbar = tk.Frame(dsec, bg=BG)
+        dbar.pack(fill="x", pady=(4, 0))
+        self.b_logbook = flat_button(dbar, "LOGBOOK", self.open_logbook, self.f_big, fg=CYAN)
+        self.b_player = flat_button(dbar, "DATA PLAYER", self.start_player, self.f_big, fg=CYAN)
+        for i, b in enumerate((self.b_logbook, self.b_player)):
+            b.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 6, 0))
+            dbar.grid_columnconfigure(i, weight=1, uniform="d")
+        tk.Label(dsec, text="Logbook: your flights and landings from the black box.  Data Player: play your "
+                            "recordings back on the cockpit windows.", font=self.f_small, fg=DIM, bg=BG, anchor="w",
+                 justify="left", wraplength=620).pack(fill="x", pady=(4, 0))
+
         # voice: landing callouts + warnings, spoken by the hub
         vsec = self._section("VOICE")
         vrow = tk.Frame(vsec, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
@@ -302,8 +316,6 @@ class App:
         self.bb_state.pack(anchor="w")
         self.b_bb = flat_button(bb_row, "Turn on", self.toggle_blackbox, self.f_small, width=8)
         self.b_bb.pack(side="right", padx=(4, 10))
-        self.b_logbook = flat_button(bb_row, "Logbook", self.open_logbook, self.f_small)
-        self.b_logbook.pack(side="right", padx=(4, 0))
         self.b_bbclear = flat_button(bb_row, "Clear…", self.clear_logbook, self.f_small)
         self.b_bbclear.pack(side="right", padx=(4, 0))
         self.b_bbfolder = flat_button(bb_row, "Folder", self.open_blackbox_folder, self.f_small)
@@ -338,8 +350,7 @@ class App:
         foot = tk.Frame(self.root, bg=BG)
         foot.pack(fill="x", padx=14, pady=12)
         flat_button(foot, "Settings", self.open_settings, self.f).pack(side="left")
-        flat_button(foot, "Recordings", self.open_recordings, self.f).pack(side="left", padx=(6, 0))
-        flat_button(foot, "Player", self.start_player, self.f).pack(side="left", padx=6)
+        flat_button(foot, "Recordings", self.open_recordings, self.f).pack(side="left", padx=6)
         flat_button(foot, "Full log", lambda: winsys.open_path(self.logfile.path), self.f).pack(side="left")
         flat_button(foot, "Info", lambda: Info(self), self.f).pack(side="right")
 
@@ -720,7 +731,7 @@ class App:
             argv = ["--player", self.store.recordings] + (["--direct-buttons"] if self.store.settings.get("mfd_direct_buttons") else [])
             self._restart(argv + ([] if self.store.settings.get("deck_enabled", True) else ["--no-deck"]))
             self._panel_with_start()
-        self._log_line("player: opening the page in your browser - the cockpit windows follow what it plays")
+        self._log_line("Data Player: opening the page in your browser - the cockpit windows follow what it plays")
         tries = [0]
 
         def when_up():                                   # the page needs the bridge serving first
@@ -756,7 +767,7 @@ class App:
             light.set(AMBER); value.configure(text="...")
         elif running:
             light.set(GREEN if h["mode"] == "game" else AMBER)
-            value.configure(text={"game": "RUNNING", "demo": "DEMO", "replay": "PLAYER" if bridge.pb["folder"] else "REPLAY"}.get(h["mode"], "STARTING"))
+            value.configure(text={"game": "RUNNING", "demo": "DEMO", "replay": "DATA PLAYER" if bridge.pb["folder"] else "REPLAY"}.get(h["mode"], "STARTING"))
         else:
             light.set(RED if h["error"] else OFF); value.configure(text="ERROR" if h["error"] else "STOPPED")
 

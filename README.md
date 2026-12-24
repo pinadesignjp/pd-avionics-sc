@@ -117,7 +117,7 @@ Windows** if you like — it then opens minimised and ready when you sign in. In
 keep 5 frames per second (normal) or the full ~20 (about four times the size), and the folder has a size limit
 (2,000 MB unless you change it): past it, the oldest recordings are removed when a new one starts.
 
-**Player** plays your recordings back on the cockpit windows, like DEMO but with your own flights: pick one on
+**Data Player** plays your recordings back on the cockpit windows, like DEMO but with your own flights: pick one on
 the page that opens, then play, pause, drag the timeline, step one frame at a time, change the speed (×0.25 to
 ×10), or jump between the markers it finds (take-offs, landings with their grade, quantum jumps, power, seat,
 hull damage). Handy for screenshots and clips: pause on the frame you want and record the screen. Nothing played
