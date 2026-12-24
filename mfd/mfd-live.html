@@ -770,6 +770,7 @@ function alertLine() {
     more ? `<span class="more">+${more}</span>` : ""}</div>`;
 }
 // Shield faces around a plain ship outline: bubble (1), front / rear (2) or quadrants (4).
+const SHIP_LIFT = 8;
 function shieldPlot() {
   const s = shields(), cx = 140, cy = 137, off = !s || s.off, f = s ? (s.faces.length ? s.faces : [s.level]) : [];
   const arc = (deg, half, v) => {
@@ -784,8 +785,10 @@ function shieldPlot() {
   else if (f.length === 2) g1 = arc(0, 82, f[0]) + arc(180, 82, f[1]) + num(cx, cy - 100, f[0], "middle") + num(cx, cy + 113, f[1], "middle");
   else g1 = arc(0, 179.9, f[0] || 0) + (s ? num(cx, cy - 100, f[0] || 0, "middle") : "");
   const word = !s ? "NO SHIELD DATA" : s.off ? "SHIELDS OFF" : s.charging ? "CHARGING" : "";
-  return `<svg class="shd" viewBox="0 0 280 274"><path transform="translate(${cx},${cy})" d="M0,-50 L13,-8 L44,26 L44,38 L13,32 L9,46 L-9,46 L-13,32 L-44,38 L-44,26 L-13,-8 Z" fill="none" stroke="var(--dim)" stroke-width="2.5"/>${g1}${
-    word ? `<text x="${cx}" y="${cy + 74}" text-anchor="middle" style="font-size:13px;fill:var(--dim)">${word}</text>` : ""}</svg>`;
+  // the outline's wide wings sit low, so it's drawn a little above the ring's centre to look centred; the word sits
+  // inside the ring under it, clear of the ring line
+  return `<svg class="shd" viewBox="0 0 280 274"><path transform="translate(${cx},${cy - SHIP_LIFT})" d="M0,-50 L13,-8 L44,26 L44,38 L13,32 L9,46 L-9,46 L-13,32 L-44,38 L-44,26 L-13,-8 Z" fill="none" stroke="var(--dim)" stroke-width="2.5"/>${g1}${
+    word ? `<text x="${cx}" y="${cy + 62}" text-anchor="middle" style="font-size:13px;fill:var(--dim)">${word}</text>` : ""}</svg>`;
 }
 // Quantum range, learned per ship from its own jumps: fuel burned per Gm. An estimate; shown once there's a jump to go by.
 const qr = { from: null, last: null, endT: 0, table: store.get("qt.burn", {}) };
