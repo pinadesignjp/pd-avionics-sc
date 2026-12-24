@@ -301,6 +301,10 @@ class App:
         self.b_bb.pack(side="right", padx=(4, 10))
         self.b_logbook = flat_button(bb_row, "Logbook", self.open_logbook, self.f_small)
         self.b_logbook.pack(side="right", padx=(4, 0))
+        self.b_bbclear = flat_button(bb_row, "Clear…", self.clear_logbook, self.f_small)
+        self.b_bbclear.pack(side="right", padx=(4, 0))
+        self.b_bbfolder = flat_button(bb_row, "Folder", self.open_blackbox_folder, self.f_small)
+        self.b_bbfolder.pack(side="right", padx=(4, 0))
 
         # Stream Deck last: frozen since CIG and Elgato ship an official plugin; few will use ours
         deck_row = tk.Frame(mods, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
@@ -615,6 +619,74 @@ class App:
             return
         webbrowser.open(f"http://127.0.0.1:{PORT}/logbook/")
 
+    def open_blackbox_folder(self):
+        folder = bridge.blackbox_folder()
+        os.makedirs(folder, exist_ok=True)
+        winsys.open_path(folder)
+
+    def _bb_hold(self, fn):
+        """Run fn on the bridge's loop and wait for it (the black box's files must be closed before they move)."""
+        done = threading.Event()
+
+        def run():
+            try:
+                fn()
+            finally:
+                done.set()
+        return self.hub.call(run) and done.wait(5)
+
+    def clear_logbook(self):
+        """All or nothing: the whole black box folder goes (to the Recycle Bin where possible). Single flights can't
+        be removed - a logbook you can prune isn't a record."""
+        import blackbox
+        import shutil
+        folder = bridge.blackbox_folder()
+        try:
+            lb = blackbox.logbook(folder) if os.path.isdir(folder) else None
+        except (OSError, ValueError) as e:
+            lb = None
+            self._log_line(f"couldn't read the logbook ({e}) - clearing it anyway if you say so")
+        flights, landings = (len(lb["flights"]), len(lb["landings"])) if lb else (0, 0)
+        if not os.path.isdir(folder) or (lb is not None and not flights and not landings and not lb.get("open")):
+            messagebox.showinfo(APP_NAME, "Your logbook is already empty.")
+            return
+        since = ""
+        if lb and lb["flights"]:
+            since = time.strftime(" since %Y-%m-%d", time.localtime(min(f.get("start", f["t"]) for f in lb["flights"]) / 1000))
+        bin_ok = winsys.IS_WINDOWS
+        what = (f"all {flights} flight(s) and {landings} landing(s){since}, with their landing recordings and flight "
+                f"tracks. Single flights can't be removed: it's all or nothing.")
+        if not messagebox.askyesno(APP_NAME, f"Clear your logbook?\n\nThis removes {what}\n\n"
+                                   + ("It goes to the Recycle Bin, so you can still restore it from there."
+                                      if bin_ok else "This can't be undone."), icon="warning", default="no"):
+            return
+        if not bin_ok and not messagebox.askyesno(APP_NAME, "Delete your logbook for good? There's no way back.",
+                                                  icon="warning", default="no"):
+            return
+        was_on = bridge.bbox["rec"] is not None
+        if was_on and not self._bb_hold(bridge.blackbox_stop):
+            self._log_line("couldn't pause the black box to clear the logbook - try again with the app stopped")
+            return
+        how = None
+        try:
+            if bin_ok and winsys.recycle(folder):
+                how = "moved to the Recycle Bin"
+            elif bin_ok:                                   # the shell refused: say so, and ask before deleting for good
+                if messagebox.askyesno(APP_NAME, "Windows couldn't move it to the Recycle Bin. Delete it for good "
+                                       "instead? There's no way back.", icon="warning", default="no"):
+                    shutil.rmtree(folder)
+                    how = "deleted"
+            else:
+                shutil.rmtree(folder)
+                how = "deleted"
+        except OSError as e:
+            self._log_line(f"couldn't clear the logbook: {e}")
+        if was_on:
+            self._bb_hold(bridge.blackbox_start)
+        if how:
+            self._log_line(f"logbook cleared: {flights} flight(s), {landings} landing(s) {how}"
+                           + (" - the black box goes on logging from here" if was_on else ""))
+
     def install_plugin(self):
         self._log_line("opening the plugin file - the Stream Deck app asks to install it")
         winsys.open_path(self.plugin_file)
@@ -675,6 +747,7 @@ class App:
         bb_on, rec = self.store.settings.get("blackbox_enabled"), h.get("blackbox")
         self.b_bb.configure(text="Turn off" if bb_on else "Turn on", state="disabled" if self.busy else "normal")
         self.b_logbook.configure(state="normal" if running else "disabled")
+        self.b_bbclear.configure(state="disabled" if self.busy else "normal")
         if not bb_on:
             self.bb_light.set(OFF)
             self.bb_state.configure(text="off - Turn on to keep a log of your flights on this PC")

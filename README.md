@@ -237,8 +237,10 @@ or one spot) and armistice or not; the address keeps your filters, so a bookmark
 Landings are measured, not graded yet: grades come once there's enough data to tune them. After a bounce the
 hardest touch counts, the same as on the MFD.
 
-The files are in `%APPDATA%\SC Telemetry\blackbox`. Past 500 MB the oldest touchdown recordings and flight
-tracks are removed; the log itself is kept. Old recordings can be added with `tools/blackbox_replay.py`.
+The files are in `%APPDATA%\SC Telemetry\blackbox` (**Folder** opens it, e.g. to back it up). Past 500 MB the
+oldest touchdown recordings and flight tracks are removed; the log itself is kept. Old recordings can be added with
+`tools/blackbox_replay.py`. **Clear…** empties the whole logbook (it goes to the Recycle Bin, so it can be
+restored); single flights can't be removed — it's a record, all or nothing.
 
 ## Force feedback
 

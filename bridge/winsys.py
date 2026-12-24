@@ -93,6 +93,27 @@ def set_start_with_windows(on):
     return None
 
 
+def recycle(path):
+    """Move a file or folder to the Recycle Bin (it can be restored from there). True if it went; False where
+    that isn't possible (not Windows, or the shell refused) - the caller decides what to do then."""
+    if not IS_WINDOWS or not os.path.exists(path):
+        return False
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                    ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+    FO_DELETE, FOF_SILENT, FOF_NOCONFIRMATION, FOF_ALLOWUNDO, FOF_NOERRORUI = 3, 0x4, 0x10, 0x40, 0x400
+    op = SHFILEOPSTRUCTW(wFunc=FO_DELETE, pFrom=os.path.abspath(path) + "\0",       # double-0 terminated list
+                         fFlags=FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI)
+    try:
+        ok = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not op.fAnyOperationsAborted
+    except OSError:
+        return False
+    return ok and not os.path.exists(path)
+
+
 def open_path(path):
     """Open a file or folder the way a double-click would (plugin and profile files go to the Stream Deck app)."""
     if IS_WINDOWS:
