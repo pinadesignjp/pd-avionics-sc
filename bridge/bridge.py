@@ -317,6 +317,7 @@ def player_state():
 
 def player_reset_trackers():
     """After a seek the flight timer, landing list and callouts would mix two moments: start them fresh."""
+    pb["jumped"] = True
     clock.flight = timers.FlightTimer()
     landing["watch"] = landings.LandingWatch()
     if voice["radar"] is not None:
@@ -393,10 +394,19 @@ async def player_op(ws, msg):
 
 
 async def player_send(i):
+    """hold: the same frame again (paused) - pages and trackers show it but don't count it as time passing.
+    jump: the first frame after a seek - pages drop what they drew of the moment before (the ground trail)."""
     rt, frame = pb["rec"].frame(i)
-    pb["sim"] = SIM_BASE + rt
+    hold = pb.get("sent") == (pb["rec"], i)
+    jump = pb.get("jumped", False)
+    pb.update(sim=SIM_BASE + rt, sent=(pb["rec"], i), jumped=False)
     _count()
-    await broadcast({"status": "live", "replay": round(rt, 1), "t": time.time(), "frame": frame})
+    msg = {"status": "live", "replay": round(rt, 1), "t": time.time(), "frame": frame}
+    if hold:
+        msg["hold"] = True
+    if jump:
+        msg["jump"] = True
+    await broadcast(msg)
 
 
 async def player_loop():
@@ -593,7 +603,7 @@ async def hub_op(ws, msg):
 
 async def broadcast(message):
     global latest
-    if "frame" in message:
+    if "frame" in message and not message.get("hold"):      # a held frame (paused player, freeze) isn't new
         try:
             track_voice(message["frame"])
         except Exception as e:                           # the voice must never stop the frames
@@ -1403,7 +1413,7 @@ async def replay_loop(path, speed, start, loop=0.0, freeze=False):
         log(f"FREEZE {path} at {int(rt // 60)}:{rt % 60:04.1f}")
         while True:
             _count()
-            await broadcast({"status": "live", "replay": rt, "t": time.time(), "frame": r["frame"]})
+            await broadcast({"status": "live", "replay": rt, "t": time.time(), "frame": r["frame"], "hold": True})
             await asyncio.sleep(0.1)
     end = start + loop if loop > 0 else float("inf")
     log(f"REPLAY {path}: {len(rows)} frames, {rows[-1]['t'] - t0:.0f} s, speed x{speed}, from {start:.0f} s"

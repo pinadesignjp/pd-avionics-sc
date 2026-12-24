@@ -554,7 +554,11 @@ function connect() {
     if (!("status" in m)) return;                              // hub-only update (mute changed)
     link = m.status === "live" ? "live" : m.status === "connected" ? "spawn" : "nogame";
     quietLink = m.status === "connected" && m.note === "quiet";   // 5.0: connected, but the game sends nothing
-    if (m.frame) { F = m.frame; lastFrame = performance.now(); fpsCount++; trackRadar(); trackCallouts(); trackTerrain(); trackTurn(); trackShip(); trackCold(); trackG(); trackRange(); trackBio(); trackQT(); trackJP(); }
+    // a held frame (the player paused, a freeze) is shown, not tracked: nothing moves while time stands still.
+    // A jump (the player seeked) starts the ground trail over, so it doesn't join two moments.
+    if (m.jump) { tr.pts = []; tr.edges = []; tr.lastG = null; tr.lastT = 0; }
+    if (m.frame && m.hold) { F = m.frame; lastFrame = performance.now(); tr.lastT = performance.now(); }
+    else if (m.frame) { F = m.frame; lastFrame = performance.now(); fpsCount++; trackRadar(); trackCallouts(); trackTerrain(); trackTurn(); trackShip(); trackCold(); trackG(); trackRange(); trackBio(); trackQT(); trackJP(); }
   };
 }
 setInterval(() => { fps = fpsCount; fpsCount = 0; }, 1000);
