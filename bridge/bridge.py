@@ -102,6 +102,8 @@ clock = timers.Timers()            # stopwatches + flight timer; the stopwatches
 bbox = {"rec": None, "folder": None, "budget": blackbox.BUDGET_MB, "said": None}
 LANDING_MODES = ("line", "card", "off")          # what the MFD does after a landing: one line / open the card / nothing
 landing = {"watch": landings.LandingWatch(), "mode": "line"}
+POWER_OFF_LOOKS = ("dark", "lit")                # MFDs while the ship's power is off: a minimal dark screen / as usual
+panel = {"power_off": "dark"}
 log_sinks = []                     # extra log receivers, e.g. the app's log panel: fn(line)
 origins = {}                       # ws -> its Origin header, logged once we know what kind of client it is
 # Who may connect, by Origin header. Browsers always send one, and any web page can open a websocket
@@ -186,7 +188,7 @@ def _save_settings():
     if not voice["path"]:
         return
     d = {"callouts_muted": voice["muted"], "radar_offsets": voice["radar"].offsets if voice["radar"] else {},
-         "landing_message": landing["mode"]}
+         "landing_message": landing["mode"], "power_off_look": panel["power_off"]}
     try:
         tmp = voice["path"] + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -203,6 +205,7 @@ def init_voice(no_voice=False):
         voice["path"] = None
     d = _load_settings() if voice["path"] else {}
     landing["mode"] = d.get("landing_message") if d.get("landing_message") in LANDING_MODES else "line"
+    panel["power_off"] = d.get("power_off_look") if d.get("power_off_look") in POWER_OFF_LOOKS else "dark"
     offsets = {k: float(v) for k, v in (d.get("radar_offsets") or {}).items() if isinstance(v, (int, float))}
     voice.update(muted=bool(d.get("callouts_muted", False)), radar=RadarTracker(offsets=offsets),
                  height=None, warning=None, landed=False, gear_down=False, radar_m=None, dropout=False,
@@ -254,7 +257,7 @@ def hub_state():
             "height": None if h is None else round(h, 2), "warning": voice["warning"],
             "landed": voice["landed"], "gear_down": voice["gear_down"],
             "radar": None if r is None else round(r, 2), "dropout": voice["dropout"],
-            "landing_message": landing["mode"],
+            "landing_message": landing["mode"], "power_off_look": panel["power_off"],
             "timers": clock.state(time.monotonic())}
 
 
@@ -384,6 +387,11 @@ async def hub_op(ws, msg):
         reply = {"op": "error", "id": msg.get("id"), "err": err} if err else {"op": "ack", "id": msg.get("id"), "ok": True}
     elif var == "hub.landing_message" and op == "set" and msg.get("value") in LANDING_MODES:
         landing["mode"] = msg["value"]
+        _save_settings()
+        await push_hub()
+        reply = {"op": "ack", "id": msg.get("id"), "ok": True}
+    elif var == "hub.power_off_look" and op == "set" and msg.get("value") in POWER_OFF_LOOKS:
+        panel["power_off"] = msg["value"]
         _save_settings()
         await push_hub()
         reply = {"op": "ack", "id": msg.get("id"), "ok": True}
