@@ -338,7 +338,8 @@ class App:
         foot = tk.Frame(self.root, bg=BG)
         foot.pack(fill="x", padx=14, pady=12)
         flat_button(foot, "Settings", self.open_settings, self.f).pack(side="left")
-        flat_button(foot, "Recordings", self.open_recordings, self.f).pack(side="left", padx=6)
+        flat_button(foot, "Recordings", self.open_recordings, self.f).pack(side="left", padx=(6, 0))
+        flat_button(foot, "Player", self.start_player, self.f).pack(side="left", padx=6)
         flat_button(foot, "Full log", lambda: winsys.open_path(self.logfile.path), self.f).pack(side="left")
         flat_button(foot, "Info", lambda: Info(self), self.f).pack(side="right")
 
@@ -711,6 +712,27 @@ class App:
         self._log_line("opening the plugin file - the Stream Deck app asks to install it")
         winsys.open_path(self.plugin_file)
 
+    def start_player(self):
+        """The recording player: the bridge plays recordings instead of the game, the panels follow, and the player
+        page (pick, play, pause, scrub) opens in the browser. STOP / START / DEMO leave it as usual."""
+        os.makedirs(self.store.recordings, exist_ok=True)
+        if not (self.hub.running and bridge.pb["folder"]):
+            argv = ["--player", self.store.recordings] + (["--direct-buttons"] if self.store.settings.get("mfd_direct_buttons") else [])
+            self._restart(argv + ([] if self.store.settings.get("deck_enabled", True) else ["--no-deck"]))
+            self._panel_with_start()
+        self._log_line("player: opening the page in your browser - the cockpit windows follow what it plays")
+        tries = [0]
+
+        def when_up():                                   # the page needs the bridge serving first
+            if self.hub.running and bridge.pb["folder"]:
+                webbrowser.open(f"http://127.0.0.1:{PORT}/player/")
+            elif tries[0] < 40:
+                tries[0] += 1
+                self.root.after(250, when_up)
+            else:
+                self._log_line("player: the bridge didn't start - see the log above")
+        when_up()
+
     def open_recordings(self):
         os.makedirs(self.store.recordings, exist_ok=True)
         winsys.open_path(self.store.recordings)
@@ -734,7 +756,7 @@ class App:
             light.set(AMBER); value.configure(text="...")
         elif running:
             light.set(GREEN if h["mode"] == "game" else AMBER)
-            value.configure(text={"game": "RUNNING", "demo": "DEMO", "replay": "REPLAY"}.get(h["mode"], "STARTING"))
+            value.configure(text={"game": "RUNNING", "demo": "DEMO", "replay": "PLAYER" if bridge.pb["folder"] else "REPLAY"}.get(h["mode"], "STARTING"))
         else:
             light.set(RED if h["error"] else OFF); value.configure(text="ERROR" if h["error"] else "STOPPED")
 

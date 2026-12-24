@@ -34,6 +34,8 @@ Options:
     --replay FILE                play a recording instead of the game (for working on pages without SC)
     --speed N                    replay speed (default 1 = real time); --start SECONDS to skip ahead
     --loop N                     replay only N seconds from --start, over and over (photo mode)
+    --player FOLDER              the recording player: pick a recording from FOLDER on /player/ and play,
+                                 pause, scrub and change speed there (replay mode, no keys, no black box)
     --freeze                     hold the single frame at --start (still photo mode)
     --no-voice                   don't speak callouts/warnings here (pages play their own, as before)
     --no-deck                    Stream Deck module off: our Stream Deck plugin is turned away (for players who
@@ -64,6 +66,7 @@ import deck
 import hidpads
 import keys
 import landings
+import playback
 import schema
 import sounds
 import timers
@@ -292,22 +295,159 @@ def load_sounds():
             + (" (MUTED)" if voice["muted"] else ""))
 
 
+# ===== recording player (--player): replays a recording under the page's control =====
+PLAYER_SPEEDS = (0.25, 0.5, 1, 2, 5, 10)
+SIM_BASE = playback.SIM_BASE       # recording seconds + this = the trackers' clock while the player runs
+pb = {"folder": None, "rec": None, "i": 0, "playing": False, "speed": 1.0, "gen": 0, "loading": None, "sim": None}
+
+
+def mono():
+    """The trackers' clock: the recording's own time while the player runs (speed and seeks stay honest)."""
+    return pb["sim"] if pb["sim"] is not None else time.monotonic()
+
+
+def player_state():
+    rec = pb["rec"]
+    if pb["folder"] is None:
+        return None
+    return {"file": rec.name if rec else None, "dur": round(rec.dur, 2) if rec else 0, "loading": pb["loading"],
+            "pos": round(rec.times[pb["i"]], 2) if rec and rec.frames else 0, "playing": pb["playing"],
+            "speed": pb["speed"]}
+
+
+def player_reset_trackers():
+    """After a seek the flight timer, landing list and callouts would mix two moments: start them fresh."""
+    clock.flight = timers.FlightTimer()
+    landing["watch"] = landings.LandingWatch()
+    if voice["radar"] is not None:
+        voice["radar"] = RadarTracker(offsets=voice["radar"].offsets)
+    if voice["calls"] is not None:
+        voice["calls"] = callouts.CalloutTracker(available=voice["calls"].available)
+    asyncio.ensure_future(push_landings())
+
+
+async def player_op(ws, msg):
+    op = msg["op"][len("player."):]
+    rec = pb["rec"]
+    reply = {"op": "ack", "id": msg.get("id"), "ok": True}
+    if pb["folder"] is None:
+        reply = {"op": "error", "id": msg.get("id"), "err": "not_player"}
+    elif op == "list":
+        reply = {"op": "player.list", "id": msg.get("id"), "files": playback.list_recordings(pb["folder"])}
+    elif op == "open":
+        path = playback.safe_path(pb["folder"], msg.get("name"))
+        if not path:
+            reply = {"op": "error", "id": msg.get("id"), "err": "no_such_recording"}
+        else:
+            pb.update(playing=False, loading=os.path.basename(path), gen=pb["gen"] + 1)
+            await push_hub()
+            try:
+                new = await asyncio.get_running_loop().run_in_executor(None, playback.Recording, path)
+            except (OSError, ValueError) as e:
+                pb["loading"] = None
+                reply = {"op": "error", "id": msg.get("id"), "err": f"can't read it: {e}"}
+            else:
+                if rec is not None:
+                    rec.close()
+                pb.update(rec=new, i=0, loading=None, gen=pb["gen"] + 1, sim=None)
+                player_reset_trackers()
+                log(f"player: {new.name}, {new.frames} frames, {new.dur:.0f} s, {len(new.markers)} markers")
+                reply = {"op": "player.opened", "id": msg.get("id"), **new.summary()}
+    elif rec is None or not rec.frames:
+        reply = {"op": "error", "id": msg.get("id"), "err": "nothing_open"}
+    elif op in ("play", "pause", "toggle"):
+        pb["playing"] = (op == "play") or (op == "toggle" and not pb["playing"])
+        if pb["playing"] and pb["i"] >= rec.frames - 1:
+            pb["i"] = 0                                        # at the end: play from the start again
+            player_reset_trackers()
+        pb["gen"] += 1
+    elif op == "seek":
+        try:
+            t = float(msg.get("t"))
+        except (TypeError, ValueError):
+            t = None
+        if t is None:
+            reply = {"op": "error", "id": msg.get("id"), "err": "bad_time"}
+        else:
+            i = rec.index_at(max(0.0, min(rec.dur, t)))
+            if i != pb["i"]:
+                pb.update(i=i, gen=pb["gen"] + 1)
+                player_reset_trackers()
+            if msg.get("final", True) and i > 0:               # let go of the slider / a jump: rebuild the flight
+                flight, watch = await asyncio.get_running_loop().run_in_executor(None, rec.preroll, i)
+                if pb["rec"] is rec and pb["i"] == i:          # nothing moved on meanwhile
+                    clock.flight, landing["watch"] = flight, watch
+                    asyncio.ensure_future(push_landings())
+    elif op == "step":                                         # one recorded frame back / on (paused, for stills)
+        d = -1 if msg.get("dir") == "back" else 1
+        pb.update(i=max(0, min(rec.frames - 1, pb["i"] + d)), playing=False, gen=pb["gen"] + 1)
+    elif op == "speed" and msg.get("value") in PLAYER_SPEEDS:
+        pb.update(speed=float(msg["value"]), gen=pb["gen"] + 1)
+    else:
+        reply = {"op": "error", "id": msg.get("id"), "err": "unknown_op"}
+    await push_hub()
+    try:
+        await ws.send(json.dumps(reply))
+    except Exception:
+        pass
+
+
+async def player_send(i):
+    rt, frame = pb["rec"].frame(i)
+    pb["sim"] = SIM_BASE + rt
+    _count()
+    await broadcast({"status": "live", "replay": round(rt, 1), "t": time.time(), "frame": frame})
+
+
+async def player_loop():
+    """Idle until a recording is opened, then play / hold it as the page says. A paused player keeps sending the
+    frame it stands on, so the pages stay live (and a still can be taken)."""
+    while True:
+        rec = pb["rec"]
+        if rec is None or not rec.frames:
+            await asyncio.sleep(0.2)
+            continue
+        gen = pb["gen"]
+        if not pb["playing"]:
+            await player_send(pb["i"])
+            for _ in range(4):                                 # ~5 frames/s while paused, quick to react
+                await asyncio.sleep(0.05)
+                if pb["gen"] != gen:
+                    break
+            continue
+        await player_send(pb["i"])
+        if pb["i"] >= rec.frames - 1:
+            pb["playing"] = False                              # the end: stop there
+            await push_hub()
+            continue
+        wait = (rec.times[pb["i"] + 1] - rec.times[pb["i"]]) / pb["speed"]
+        end = time.monotonic() + max(0.0, min(wait, 5.0))      # a gap in the recording doesn't hang the player
+        while time.monotonic() < end and pb["gen"] == gen:
+            await asyncio.sleep(min(0.02, max(0.0, end - time.monotonic())))
+        if pb["gen"] == gen:
+            pb["i"] += 1
+
+
 def hub_state():
     """What pages get in every message's "hub" section (names follow the protocol draft's hub.* variables)."""
     h, r = voice["height"], voice["radar_m"]
-    return {"callout": {"audio": voice["enabled"], "muted": voice["muted"]},
+    st = clock.state(time.monotonic())
+    if pb["sim"] is not None:                          # the flight timer runs on the recording's clock
+        fl = clock.flight.elapsed(pb["sim"])
+        st["flight"]["elapsed"] = None if fl is None else round(fl, 1)
+    return {"player": player_state(),"callout": {"audio": voice["enabled"], "muted": voice["muted"]},
             "height": None if h is None else round(h, 2), "warning": voice["warning"],
             "landed": voice["landed"], "gear_down": voice["gear_down"],
             "radar": None if r is None else round(r, 2), "dropout": voice["dropout"],
             "landing_message": landing["mode"], "power_off_look": panel["power_off"],
-            "timers": clock.state(time.monotonic())}
+            "timers": st}
 
 
 def track_voice(frame):
     """Run radar + callouts on one frame and speak what's due."""
     if voice["radar"] is None:
         return
-    now = time.monotonic()
+    now = mono()
     ro = voice["radar"].update(frame, now)
     out = voice["calls"].update(frame, ro, now)
     voice.update(height=ro.height, landed=ro.landed, gear_down=ro.gear_down, radar_m=ro.radar, dropout=ro.dropout,
@@ -322,7 +462,7 @@ def track_voice(frame):
 
 def track_flight(frame):
     """Run the flight timer and the landing watch on one frame."""
-    now = time.monotonic()
+    now = mono()
     event = clock.flight.update(frame, now)
     if landing["watch"].update(frame, now, event):
         asyncio.ensure_future(push_landings())
@@ -424,6 +564,9 @@ async def hub_op(ws, msg):
     """The first protocol ops (see the protocol draft): set / toggle the callout mute; save a cockpit window's
     screens from the page's adjust mode."""
     op, var = msg.get("op"), msg.get("var")
+    if isinstance(op, str) and op.startswith("player."):
+        await player_op(ws, msg)
+        return
     if op == "layout.save":
         err = save_layout_window(msg.get("window"), msg.get("screens"), msg.get("fit"))
         reply = {"op": "error", "id": msg.get("id"), "err": err} if err else {"op": "ack", "id": msg.get("id"), "ok": True}
@@ -585,6 +728,10 @@ def serve_page(connection, request):
         if answer is not None:
             return answer
         path = "/mfd/logbook/" + (path[len("/logbook/"):] or "index.html")
+    if path == "/player":
+        return _http(302, "Found", extra=[("Location", "/player/")])
+    if path.startswith("/player/"):
+        path = "/mfd/player/" + (path[len("/player/"):] or "index.html")
     if not path.startswith("/mfd/"):
         return _http(404, "Not Found", b"not found\n")
     rel = path[len("/mfd/"):] or "mfd-live.html"
@@ -1315,6 +1462,7 @@ def parse_args(argv=None):
     ap.add_argument("--record-rate", type=int, default=RECORD_RATES[0])
     ap.add_argument("--record-budget-mb", type=int, default=0)
     ap.add_argument("--replay", default=None)
+    ap.add_argument("--player", default=None)
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--start", type=float, default=0.0)
     ap.add_argument("--loop", type=float, default=0.0)
@@ -1365,7 +1513,7 @@ async def _run(args, here):
     deck.cx.timers = lambda: clock.state(time.monotonic())
     deck.catalog_actions = lambda: action_catalog(config["binds"])
     deck.catalog_keynames = lambda: keys.KEY_NAMES
-    config["dry"] = args.dry_run or bool(args.replay) or args.fake    # replays and fakes never press keys
+    config["dry"] = args.dry_run or bool(args.replay) or bool(getattr(args, "player", None)) or args.fake    # never press keys
     config["deck"] = not getattr(args, "no_deck", False)
     config["deck_refused"] = False
     if not config["deck"]:
@@ -1400,7 +1548,11 @@ async def _run(args, here):
         log(f"pages connect to ws://127.0.0.1:{args.port}")
         if SERVES_PAGES and os.path.isfile(os.path.join(MFD_DIR, "mfd-live.html")):
             log(f"MFD panel served at http://127.0.0.1:{args.port}/mfd/")
-        hub.update(running=True, mode="replay" if args.replay else "demo" if args.fake else "game")
+        player = getattr(args, "player", None)
+        if pb["rec"] is not None:
+            pb["rec"].close()
+        pb.update(folder=os.path.abspath(player) if player else None, rec=None, i=0, playing=False, sim=None, loading=None)
+        hub.update(running=True, mode="replay" if args.replay or player else "demo" if args.fake else "game")
         bbox.update(folder=getattr(args, "blackbox_dir", None), budget=getattr(args, "blackbox_budget_mb", None)
                     or blackbox.BUDGET_MB)
         if getattr(args, "blackbox", False):              # demo and replay flights never go into the real logbook
@@ -1414,7 +1566,7 @@ async def _run(args, here):
             if pads.start():
                 direct["pads"] = pads
         source = (replay_loop(args.replay, args.speed, args.start, args.loop, args.freeze) if args.replay
-                  else fake_loop() if args.fake else game_loop(args.game, args))
+                  else player_loop() if player else fake_loop() if args.fake else game_loop(args.game, args))
         await asyncio.gather(source, report(), status_loop(), timer_loop(),
                              *([deck.ticker()] if config["deck"] else []))
     finally:

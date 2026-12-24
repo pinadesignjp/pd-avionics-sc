@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f12'/%3E%3Crect x='1.5' y='1.5' width='29' height='29' rx='5' fill='none' stroke='%2363d6ff' stroke-width='2'/%3E%3Ctext x='16' y='21.5' font-family='Arial,sans-serif' font-weight='700' font-size='14' fill='%2363d6ff' text-anchor='middle'%3Epd%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #07090a; --panel: #0e1412; --line: #1f2824; --text: #e6efe8; --label: #9fb8a4; --dim: #6f8475;
+          --ok: #3cff6e; --cyan: #63d6ff; --amber: #ffb000; --red: #ff5a4a; --violet: #b48cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1480px; margin: 0 auto; padding: 24px 20px 60px; display: grid; grid-template-columns: 330px 1fr; gap: 20px; }
+  header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 20px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: .06em; }
+  h1 span { color: var(--cyan); }
+  .status { color: var(--label); font-size: 14px; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: .18em; color: var(--label); margin: 0 0 8px; text-transform: uppercase; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  #files { max-height: calc(100vh - 140px); overflow-y: auto; }
+  .file { padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .file:hover, .file.sel { background: #13201b; } .file.sel { box-shadow: inset 3px 0 0 var(--cyan); }
+  .file small { display: block; color: var(--dim); font-size: 12px; }
+  .empty { padding: 24px; text-align: center; color: var(--dim); }
+  .now { padding: 16px 18px; }
+  .title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .title b { font-size: 18px; font-weight: 600; }
+  .title span { color: var(--dim); font-size: 13px; }
+  .clock { font-size: 44px; font-variant-numeric: tabular-nums; margin: 8px 0 4px; }
+  .clock small { font-size: 20px; color: var(--dim); }
+  .track { position: relative; height: 70px; margin: 6px 0 2px; }
+  .marks { position: absolute; left: 8px; right: 8px; top: 0; height: 30px; }
+  .mk { position: absolute; top: 4px; width: 3px; height: 24px; margin-left: -1px; border-radius: 1px; cursor: pointer; }
+  .mk:hover { transform: scaleX(2); }
+  input[type=range] { position: absolute; left: 0; right: 0; top: 34px; width: 100%; accent-color: var(--cyan); height: 28px; margin: 0; }
+  .ticks { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin: 0 8px; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
+  button { font: inherit; font-size: 15px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+           border-radius: 4px; padding: 6px 12px; cursor: pointer; min-width: 44px; }
+  button:hover, button:focus-visible { border-color: var(--cyan); outline: none; }
+  button.main { border-color: var(--cyan); color: var(--cyan); min-width: 96px; font-weight: 600; }
+  button.on { background: #0f2b36; border-color: var(--cyan); color: var(--cyan); }
+  button:disabled { opacity: .35; cursor: default; }
+  .speeds { display: inline-flex; gap: 4px; margin-left: auto; }
+  .speeds button { min-width: 0; padding: 6px 9px; font-size: 13px; }
+  .hint { color: var(--dim); font-size: 13px; margin-top: 8px; }
+  .hint kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--label); font: inherit; font-size: 12px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td:first-child { width: 1%; color: var(--label); }
+  tr { cursor: pointer; } tr:hover td { background: #13201b; } tr.here td { color: var(--cyan); }
+  tbody tr:last-child td { border-bottom: none; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--dim); font-size: 12px; margin: 4px 8px 0; }
+  #markersBox { margin-top: 16px; max-height: 360px; overflow-y: auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } #files { max-height: 260px; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
+
+  <section>
+    <h2>Recordings</h2>
+    <div class="box" id="files"><div class="empty">…</div></div>
+  </section>
+
+  <section>
+    <h2>Now playing</h2>
+    <div class="box now">
+      <div class="title"><b id="name">Pick a recording</b><span id="meta"></span></div>
+      <div class="clock" id="clock">–:––.–<small> / –:––</small></div>
+      <div class="track">
+        <div class="marks" id="marks"></div>
+        <input type="range" id="scrub" min="0" max="1" step="0.1" value="0" disabled aria-label="Position">
+      </div>
+      <div class="ticks" id="ticks"></div>
+      <div class="legend" id="legend"></div>
+      <div class="controls">
+        <button id="bStart" title="Back to the start (Home)" disabled>⏮</button>
+        <button id="bBack" title="30 s back (Shift+←)" disabled>−30</button>
+        <button id="bBack5" title="5 s back (←)" disabled>−5</button>
+        <button id="bFrameB" title="One frame back, paused (,)" disabled>◂ frame</button>
+        <button id="bPlay" class="main" title="Play / pause (Space)" disabled>PLAY</button>
+        <button id="bFrameF" title="One frame on, paused (.)" disabled>frame ▸</button>
+        <button id="bFwd5" title="5 s on (→)" disabled>+5</button>
+        <button id="bFwd" title="30 s on (Shift+→)" disabled>+30</button>
+        <button id="bPrevM" title="Previous marker ([)" disabled>◂ marker</button>
+        <button id="bNextM" title="Next marker (])" disabled>marker ▸</button>
+        <span class="speeds" id="speeds"></span>
+      </div>
+      <div class="hint">The cockpit windows follow along, so open them from the app. To make a clip, record the screen
+        (Snipping Tool: <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>, or OBS). Keys: <kbd>Space</kbd> play/pause ·
+        <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>Shift</kbd> 30 s · <kbd>,</kbd><kbd>.</kbd> one frame · <kbd>[</kbd><kbd>]</kbd> markers.
+        Nothing here goes into your logbook, and no keys are sent to the game.</div>
+    </div>
+    <div class="box" id="markersBox"><table><tbody id="markers"><tr><td class="empty">Markers appear when a recording is open.</td></tr></tbody></table></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const KINDS = { takeoff: ["Take-off", "var(--cyan)"], landing: ["Landing", "var(--ok)"], qt: ["Quantum", "var(--violet)"],
+                seat: ["Seat", "var(--dim)"], power: ["Power", "var(--amber)"], hull: ["Hull damage", "var(--red)"] };
+const SPEEDS = [0.25, 0.5, 1, 2, 5, 10];
+let ws = null, seq = 0, files = [], rec = null, ps = null, dragging = false, lastSeek = 0, pendingSeek = null;
+
+const mmss = (t, tenths = true) => {
+  if (t == null || !isFinite(t)) return "–:––";
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  const ss = tenths ? s.toFixed(1).padStart(4, "0") : String(Math.floor(s)).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+const fileLabel = f => {
+  const m = /session-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(f.name);
+  return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : f.name;
+};
+function send(op, extra = {}) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ op, id: ++seq, ...extra }));
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => { $("status").textContent = "connected"; send("player.list"); };
+  ws.onclose = () => { $("status").textContent = "not connected - is the app running the player?"; setTimeout(connect, 2000); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.op === "player.list") { files = m.files || []; drawFiles(); return; }
+    if (m.op === "player.opened") { rec = m; drawRec(); return; }
+    if (m.op === "error") {
+      $("status").textContent = m.err === "not_player" ? "the app isn't in player mode - press Player in the app" : "error: " + m.err;
+      return;
+    }
+    if (m.hub && "player" in m.hub) { ps = m.hub.player; drawState(); }
+  };
+}
+
+function drawFiles() {
+  $("files").innerHTML = files.length ? files.map(f => `<div class="file${rec && rec.name === f.name ? " sel" : ""}" data-n="${esc(f.name)}" tabindex="0">
+      ${esc(fileLabel(f))}<small>${(f.size / 1048576).toFixed(1)} MB · ${esc(f.name)}</small></div>`).join("")
+    : `<div class="empty">No recordings yet. Press RECORD in the app before you fly.</div>`;
+}
+
+function drawRec() {
+  drawFiles();
+  $("name").textContent = fileLabel({ name: rec.name });
+  $("meta").textContent = `${rec.ships.join(", ") || "no ship"} · ${mmss(rec.dur, false)} · ${rec.rate ?? "?"} frames/s`;
+  const sc = $("scrub");
+  sc.max = rec.dur; sc.disabled = false;
+  for (const b of document.querySelectorAll(".controls button")) b.disabled = false;
+  $("marks").innerHTML = rec.markers.map((k, i) => `<div class="mk" data-i="${i}" title="${esc(mmss(k.t) + " · " + k.text)}"
+      style="left:${(k.t / (rec.dur || 1) * 100).toFixed(3)}%;background:${(KINDS[k.kind] || [0, "var(--label)"])[1]}"></div>`).join("");
+  const n = 6;
+  $("ticks").innerHTML = Array.from({ length: n + 1 }, (_, i) => `<span>${mmss(rec.dur * i / n, false)}</span>`).join("");
+  const used = new Set(rec.markers.map(k => k.kind));
+  $("legend").innerHTML = Object.entries(KINDS).filter(([k]) => used.has(k))
+    .map(([, [t, c]]) => `<span><i class="dot" style="background:${c}"></i>${t}</span>`).join("");
+  $("markers").innerHTML = rec.markers.length ? rec.markers.map((k, i) => `<tr data-i="${i}"><td>${mmss(k.t)}</td>
+      <td><i class="dot" style="background:${(KINDS[k.kind] || [0, "var(--label)"])[1]}"></i>${esc(k.text)}</td></tr>`).join("")
+    : `<tr><td class="empty">No take-offs, landings or jumps in this one.</td></tr>`;
+}
+
+function drawState() {
+  if (!ps) return;
+  if (ps.loading) { $("status").textContent = `reading ${ps.loading}…`; return; }
+  $("status").textContent = ps.file ? (ps.playing ? `playing ×${ps.speed}` : "paused") : "pick a recording";
+  if (!rec || ps.file !== rec.name) return;
+  const pos = pendingSeek != null ? pendingSeek : ps.pos;
+  $("clock").innerHTML = `${mmss(pos)}<small> / ${mmss(rec.dur, false)}</small>`;
+  if (!dragging) $("scrub").value = pos;
+  $("bPlay").textContent = ps.playing ? "PAUSE" : "PLAY";
+  $("speeds").innerHTML = SPEEDS.map(v => `<button data-v="${v}" class="${ps.speed === v ? "on" : ""}">×${v}</button>`).join("");
+  let here = -1;
+  rec.markers.forEach((k, i) => { if (k.t <= pos + 0.05) here = i; });
+  for (const tr of $("markers").querySelectorAll("tr")) tr.classList.toggle("here", +tr.dataset.i === here);
+  if (pendingSeek != null && Math.abs(ps.pos - pendingSeek) < 0.6) pendingSeek = null;
+}
+
+function seek(t, final = true) {
+  if (!rec) return;
+  t = Math.max(0, Math.min(rec.dur, t));
+  pendingSeek = t;
+  send("player.seek", { t, final });      // final: the hub rebuilds the flight up to here (not while dragging)
+  $("clock").innerHTML = `${mmss(t)}<small> / ${mmss(rec.dur, false)}</small>`;
+}
+const pos = () => (pendingSeek != null ? pendingSeek : ps ? ps.pos : 0);
+function jumpMarker(dir) {
+  if (!rec || !rec.markers.length) return;
+  const p = pos();
+  const k = dir > 0 ? rec.markers.find(m => m.t > p + 0.3) : [...rec.markers].reverse().find(m => m.t < p - 1.0);
+  if (k) seek(Math.max(0, k.t - 3));          // a few seconds before, so you see it coming
+}
+
+$("files").addEventListener("click", e => { const f = e.target.closest(".file"); if (f) send("player.open", { name: f.dataset.n }); });
+$("files").addEventListener("keydown", e => { if (e.key === "Enter") { const f = e.target.closest(".file"); if (f) send("player.open", { name: f.dataset.n }); } });
+const sc = $("scrub");
+sc.addEventListener("input", () => {
+  dragging = true;
+  const now = performance.now();
+  if (now - lastSeek > 80) { lastSeek = now; seek(+sc.value, false); }    // scrubbing shows the frames as you drag
+  else $("clock").innerHTML = `${mmss(+sc.value)}<small> / ${mmss(rec.dur, false)}</small>`;
+});
+sc.addEventListener("change", () => { dragging = false; seek(+sc.value); });
+$("marks").addEventListener("click", e => { const m = e.target.closest(".mk"); if (m) seek(rec.markers[+m.dataset.i].t - 3); });
+$("markers").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr) seek(rec.markers[+tr.dataset.i].t - 3); });
+$("speeds").addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b) send("player.speed", { value: +b.dataset.v }); });
+$("bPlay").onclick = () => send("player.toggle");
+$("bStart").onclick = () => seek(0);
+$("bBack").onclick = () => seek(pos() - 30);
+$("bBack5").onclick = () => seek(pos() - 5);
+$("bFwd5").onclick = () => seek(pos() + 5);
+$("bFwd").onclick = () => seek(pos() + 30);
+$("bFrameB").onclick = () => send("player.step", { dir: "back" });
+$("bFrameF").onclick = () => send("player.step", { dir: "on" });
+$("bPrevM").onclick = () => jumpMarker(-1);
+$("bNextM").onclick = () => jumpMarker(1);
+document.addEventListener("keydown", e => {
+  if (!rec || e.target.tagName === "INPUT" && e.key !== " ") return;
+  const k = e.key;
+  if (k === " ") { e.preventDefault(); send("player.toggle"); }
+  else if (k === "ArrowLeft") { e.preventDefault(); seek(pos() - (e.shiftKey ? 30 : 5)); }
+  else if (k === "ArrowRight") { e.preventDefault(); seek(pos() + (e.shiftKey ? 30 : 5)); }
+  else if (k === ",") send("player.step", { dir: "back" });
+  else if (k === ".") send("player.step", { dir: "on" });
+  else if (k === "[") jumpMarker(-1);
+  else if (k === "]") jumpMarker(1);
+  else if (k === "Home") seek(0);
+});
+connect();
+</script>
+</body>
+</html>
