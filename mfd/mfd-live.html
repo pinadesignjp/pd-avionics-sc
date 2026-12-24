@@ -167,7 +167,7 @@
   .ok { color: var(--ok); } .warn { color: var(--minor); } .off { color: var(--dim); }
   .boxes { display: flex; gap: 8px; margin-top: 10px; }
   .boxes div { flex: 1; border: 1px solid var(--faint); padding: 6px; font-size: 13px; color: var(--dim); text-align: center; }
-  .boxes b { display: block; font-size: 26px; font-weight: normal; color: var(--fg); }
+  .boxes b { display: block; font-size: 26px; font-weight: normal; color: var(--val); }
 
   /* IFCS */
   .ifcs { font-size: 15px; }
@@ -224,17 +224,17 @@
   .tape .fill { position: absolute; left: 2px; right: 2px; bottom: 2px; background: #1b5a72; }
   .tape .mark { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--minor); }
   .tape .lbl { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--dim); }
-  .tape .val { position: absolute; left: 0; right: 0; text-align: center; font-size: 22px; transform: translateY(50%);
+  .tape .val { position: absolute; left: 0; right: 0; text-align: center; font-size: 22px; transform: translateY(50%); color: var(--val);
     text-shadow: 0 0 4px #000, 0 0 4px #000; }
   .vsi .zero { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--dim); }
   .vsi .fill { bottom: auto; } .vsi.sink .fill { background: var(--major); }
   .mid { display: flex; flex-direction: column; gap: 8px; text-align: center; }
   .readouts { display: flex; justify-content: space-around; font-size: 15px; color: var(--dim); }
-  .readouts b { display: block; font-size: 26px; font-weight: normal; color: var(--fg); }
+  .readouts b { display: block; font-size: 26px; font-weight: normal; color: var(--val); }
   .status { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .status div { border: 1px solid var(--faint); padding: 6px 4px; font-size: 14px; color: var(--dim); }
-  .status b { display: block; font-size: 19px; font-weight: normal; color: var(--fg); }
-  .status .dep b { color: var(--ok); } .status .mov b { color: var(--minor); animation: blink .5s steps(1) infinite; }
+  .status b { display: block; font-size: 19px; font-weight: normal; color: var(--val); }
+  .status .dep b { color: var(--ok); } .status .warn b { color: var(--minor); } .status .mov b { color: var(--minor); animation: blink .5s steps(1) infinite; }
   .bigwarn { min-height: 30px; font-size: 22px; color: var(--major); animation: blink .5s steps(1) infinite; }
   .toast { position: absolute; left: 0; right: 0; bottom: -4px; text-align: center; font-size: 16px; padding: 5px;
     color: #000; background: var(--minor); border-radius: 2px; }
@@ -252,9 +252,9 @@
   .meter .bar i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: #1b5a72; }
   .meter .bar i.warn { background: var(--minor); } .meter .bar i.bad { background: var(--major); }
   .meter .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--minor); }
-  .meter b { float: right; font-weight: normal; color: var(--fg); }
+  .meter b { float: right; font-weight: normal; color: var(--val); }
   .meter.eng .bar { box-shadow: 0 0 0 2px var(--fg); }
-  .big2 { font-size: 46px; line-height: 1; text-align: center; }
+  .big2 { font-size: 46px; line-height: 1; text-align: center; color: var(--val); }
   .big2 small { font-size: 15px; color: var(--dim); margin-left: 4px; }
   /* altitude tape */
   .atape { position: relative; border: 1px solid var(--dim); overflow: hidden; }
@@ -264,12 +264,12 @@
   .atape .gnd { position: absolute; left: 0; right: 0; bottom: 0;
     background: repeating-linear-gradient(135deg, #5a3a12 0 6px, #000 6px 12px); border-top: 2px solid var(--minor); }
   .atape .cur { position: absolute; left: 2px; right: 2px; top: 50%; transform: translateY(-50%); background: #000;
-    border: 1.5px solid var(--fg); font-size: 19px; text-align: center; padding: 2px 0; z-index: 2; }
+    border: 1.5px solid var(--fg); font-size: 19px; text-align: center; padding: 2px 0; z-index: 2; color: var(--val); }
   .awrap { position: relative; } .awrap .atape { position: absolute; inset: 0 0 46px 0; }
   .osb.sel small { color: #062833; }
   .gclr { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; text-align: center; font-size: 12px; color: var(--dim);
     border: 1px solid var(--faint); }
-  .gclr b { display: block; font-size: 18px; font-weight: normal; color: var(--fg); }
+  .gclr b { display: block; font-size: 18px; font-weight: normal; color: var(--val); }
   .gclr.warn b { color: var(--minor); }
   .ttl { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--dim); }
   /* heading strip */
@@ -278,7 +278,7 @@
   .hdg .tk.l { height: 12px; }
   .hdg .tl { position: absolute; top: 2px; font-size: 12px; color: var(--dim); transform: translateX(-50%); }
   .hdg .cur { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #000; border: 1.5px solid var(--fg);
-    font-size: 16px; padding: 0 6px; z-index: 2; }
+    font-size: 16px; padding: 0 6px; z-index: 2; color: var(--val); }
   /* FPA ladder */
   .fpa { position: relative; height: 150px; border: 1px solid var(--faint); overflow: hidden; }
   .fpa .ln { position: absolute; left: 30%; right: 30%; border-top: 1px dashed var(--faint); }
@@ -290,13 +290,13 @@
   .fpa .fpm::before { right: 20px; } .fpa .fpm::after { left: 20px; }
   .fpa .lab { position: absolute; left: 6px; top: 4px; font-size: 12px; color: var(--dim); }
   .fpa .trn { position: absolute; left: 6px; bottom: 4px; font-size: 12px; color: var(--dim); }
-  .fpa .trn b { font-weight: normal; color: var(--fg); }
+  .fpa .trn b { font-weight: normal; color: var(--val); }
   .fpa .trn b.std { color: var(--ok); }
   .fpw { position: absolute; left: 50%; width: 0; height: 0; }
   .fpw .sr { position: absolute; width: 10px; border-top: 2px solid var(--dim); }
-  .fpa .val { position: absolute; right: 6px; top: 4px; font-size: 15px; }
+  .fpa .val { position: absolute; right: 6px; top: 4px; font-size: 15px; color: var(--val); }
   /* space */
-  .cpl { text-align: center; font-size: 26px; padding: 6px; border: 1px solid var(--faint); letter-spacing: .1em; }
+  .cpl { text-align: center; font-size: 26px; padding: 6px; border: 1px solid var(--faint); letter-spacing: .1em; color: var(--val); }
   .cpl.dec { color: var(--minor); border-color: var(--minor); }
   /* BIO */
   .bio .who { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); margin: 0 0 6px; }
@@ -549,7 +549,7 @@ function connect() {
     if (!("status" in m)) return;                              // hub-only update (mute changed)
     link = m.status === "live" ? "live" : m.status === "connected" ? "spawn" : "nogame";
     quietLink = m.status === "connected" && m.note === "quiet";   // 5.0: connected, but the game sends nothing
-    if (m.frame) { F = m.frame; lastFrame = performance.now(); fpsCount++; trackRadar(); trackCallouts(); trackTerrain(); trackTurn(); trackShip(); trackCold(); trackRange(); trackBio(); trackQT(); trackJP(); }
+    if (m.frame) { F = m.frame; lastFrame = performance.now(); fpsCount++; trackRadar(); trackCallouts(); trackTerrain(); trackTurn(); trackShip(); trackCold(); trackG(); trackRange(); trackBio(); trackQT(); trackJP(); }
   };
 }
 setInterval(() => { fps = fpsCount; fpsCount = 0; }, 1000);
@@ -869,7 +869,7 @@ const BODY = {
     const off = Object.keys(names).filter(k => !pw(k)).filter(k => !(k === "shield_emitters" && !pw("shield_generators"))
       && !(k === "weapons" && !hasGuns()) && !(k === "shield_generators" && !hasShields()));
     const mode = (V("master_mode.mode") || "").replace("VEHICLE_MASTER_MODE_", ""), door = V("doors.open_state") || "";
-    const gmax = +V("flight.instruments.g_meter.max") || 0, at = placeNow(), r = qtRange();
+    const gmax = gp.peak, at = placeNow(), r = qtRange();
     const field = (t, v, cls) => `<div class="fld">${t}<b class="${cls || ""}">${v}</b></div>`;
     const expected = inNav() && off.every(k => k === "weapons" || k === "shield_generators");
     const doorTxt = door.replace("DOOR_OPEN_STATE_", "").replace(/^OPENED$/, "OPEN");
@@ -877,7 +877,7 @@ const BODY = {
       field("SYSTEMS", !off.length ? "ALL ON" : off.length > 3 ? off.length + " OFF" : off.map(k => names[k]).join(" ") + " OFF",
             (off.length && !expected && !V("flight.state.is_landed") ? "warn" : "") + (off.length > 1 && off.length < 4 ? " sm" : ""))}${
       field("MODE", { NAVIGATION: "NAV", SCM: "SCM", STEALTH: "STEALTH" }[mode] || "—")}${
-      field("G LIMIT", gmax ? gmax.toFixed(1) : "—")}${field("DOORS", doorTxt || "—", doorTxt === "OPEN" && !V("flight.state.is_landed") ? "warn" : "")}</div></div>
+      field("PEAK G", gmax ? gmax.toFixed(1) : "—")}${field("DOORS", doorTxt || "—", doorTxt === "OPEN" && !V("flight.state.is_landed") ? "warn" : "")}</div></div>
       <div class="foot rule"><div>HERE<b>${esc(at[at.length - 1] || "—")}</b>${esc(at.length > 1 ? at[at.length - 2] : "")}${
         g("actor.state.location.armistice_zone") ? " · ARMISTICE" : ""}</div>
       <div>QT RANGE (EST)<b>${r == null ? "—" : (r < 100 ? r.toFixed(1) : Math.round(r)) + " Gm"}</b>${r == null ? "after your next jump" : "from past jumps"}</div></div>`;
@@ -1041,7 +1041,7 @@ const BODY = {
         <div class="bigwarn">${gearWarn ? "GEAR" : sink ? "SINK RATE" : ""}</div>
         <div class="status"><div class="${cls(gear)}">GEAR<b>${gear || "—"}</b></div><div class="${cls(vtol)}">VTOL<b>${vtol || "—"}</b></div></div>
         <div class="status"><div>LIGHTS<b>${V("lights_enabled") ? "ON" : "OFF"}</b></div>
-          <div>DOORS<b>${doors ? (doors.open_state || "").replace("DOOR_OPEN_STATE_", "") + " · " + (doors.lock_state || "").replace("DOOR_LOCK_STATE_", "") : "—"}</b></div></div>
+          <div class="${doors && /OPEN/.test(doors.open_state || "") && !landed ? "warn" : ""}">DOORS<b>${doors ? (doors.open_state || "").replace("DOOR_OPEN_STATE_", "") + " · " + (doors.lock_state || "").replace("DOOR_LOCK_STATE_", "") : "—"}</b></div></div>
       </div>
       <div class="tape vsi ${sink ? "sink" : ""}"><div class="lbl">V/S m/s</div><div class="zero"></div>
         <div class="fill" style="${v >= 0 ? `bottom:50%;height:${vPct}%` : `top:50%;height:${vPct}%`}"></div>
@@ -1242,11 +1242,26 @@ function fpaLadder(fpa) {
   return `<div class="fpa"><div class="lab">FPA</div><div class="val">${fpa == null ? "—" : (fpa > 0 ? "+" : "") + fpa.toFixed(1) + "°"}</div>
     <div class="ln z" style="top:50%"></div>${lines}${mk}<div class="trn">TURN ${trn}</div></div>`;
 }
+// Peak G in this ship. The game's g_meter.max is a peak since the ship spawned, and it keeps glitches (a jump point or
+// a QT exit can read 204 G, and the max then says 407.9 for the rest of the session). Same rules as the black box:
+// a reading of 25 G or more mutes G for 2 minutes, a one-frame jump of more than 4 G doesn't count, nor does QT.
+const G_SPIKE = 25, G_STEP = 4, G_MUTE_MS = 120000;
+const gp = { ship: null, peak: 0, last: null, mute: 0 };
+function trackG() {                            // every frame
+  const cls = V("class_name"), raw = V("flight.instruments.g_meter.current"), now = performance.now();
+  if (!cls || raw == null) return;              // no ship data (power off, on foot): keep the peak for when it's back
+  if (cls !== gp.ship) Object.assign(gp, { ship: cls, peak: 0, last: null, mute: 0 });
+  const g = +raw;
+  if (g >= G_SPIKE) { gp.mute = now + G_MUTE_MS; gp.last = null; return; }
+  const ok = now >= gp.mute && !inJump() && (gp.last == null || Math.abs(g - gp.last) <= G_STEP);
+  gp.last = g;
+  if (ok && g > gp.peak) gp.peak = g;
+}
 function gMeter() {
-  const c = +V("flight.instruments.g_meter.current") || 0, mx = +V("flight.instruments.g_meter.max") || 0;
-  const top = Math.max(mx * 1.25, 2), cls = mx && c > mx ? "bad" : mx && c > mx * 0.8 ? "warn" : "";
-  return `<div class="meter">G LOAD<b>${c.toFixed(1)} / ${mx ? mx.toFixed(1) : "—"}</b><div class="bar">
-    <i class="${cls}" style="width:calc(${Math.min(1, c / top) * 100}% - 2px)"></i>${mx ? `<u style="left:${(mx / top) * 100}%"></u>` : ""}</div></div>`;
+  const muted = performance.now() < gp.mute;    // after a glitch the reading decays for a minute or two (204, 43, 12, 8.7 G…)
+  const c = muted ? 0 : +V("flight.instruments.g_meter.current") || 0, mx = gp.peak, top = Math.max(mx * 1.25, 2);
+  return `<div class="meter">G LOAD<b>${muted ? "—" : c.toFixed(1)} / ${mx ? mx.toFixed(1) : "—"}</b><div class="bar">
+    <i style="width:calc(${Math.min(1, c / top) * 100}% - 2px)"></i>${mx ? `<u style="left:${(mx / top) * 100}%"></u>` : ""}</div></div>`;
 }
 function boostMeter() {
   const b = V("flight.instruments.boost") || {}, r = b.reserves == null ? 0 : +b.reserves;
