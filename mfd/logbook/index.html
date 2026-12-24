@@ -49,6 +49,16 @@
   .trace .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
   .legend { display: flex; gap: 16px; font-size: 13px; color: var(--label); margin-top: 6px; }
   .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  .filters { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center;
+             background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0 12px; margin: 0 0 4px; font-size: 14px; color: var(--label); }
+  .filters label { display: inline-flex; gap: 6px; align-items: center; }
+  .filters input[type=date] { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+                              border-radius: 4px; padding: 2px 6px; color-scheme: dark; }
+  .filters select.on, .filters input.on { border-color: var(--cyan); }
+  .filters .shown { flex-basis: 100%; color: var(--dim); font-size: 13px; }
+  .filters .shown b { color: var(--text); font-weight: 500; }
+  .filters button { padding: 3px 10px; }
+  .filters [hidden] { display: none; }
   footer { margin-top: 36px; color: var(--dim); font-size: 13px; }
 </style>
 </head>
@@ -59,6 +69,22 @@
     <span class="status" id="status">loading…</span>
     <button type="button" id="reload">Refresh</button>
   </header>
+
+  <form class="filters" id="filters" aria-label="Filters" onsubmit="return false">
+    <label>Period <select id="fPeriod">
+      <option value="all">All time</option><option value="today">Today</option><option value="7d">Last 7 days</option>
+      <option value="30d">Last 30 days</option><option value="month">This month</option><option value="lastmonth">Last month</option>
+      <option value="custom">From – to…</option></select></label>
+    <span id="fRange" hidden><input type="date" id="fFrom" aria-label="From"> – <input type="date" id="fTo" aria-label="To"></span>
+    <label>Ship <select id="fShip"></select></label>
+    <label>Seat <select id="fSeat"><option value="">Any seat</option><option value="pilot">Pilot</option><option value="crew">Crew seats</option></select></label>
+    <label>Place <select id="fPlace"></select></label>
+    <label>Zone <select id="fZone"><option value="">Any zone</option><option value="armistice">Armistice</option>
+      <option value="open">Armistice off</option></select></label>
+    <label><input type="checkbox" id="fRepos"> repositioning</label>
+    <button type="button" id="fClear">Clear filters</button>
+    <span class="shown" id="shown"></span>
+  </form>
 
   <section aria-labelledby="h-totals">
     <h2 id="h-totals">Totals</h2>
@@ -72,27 +98,22 @@
 
   <section aria-labelledby="h-flights">
     <h2 id="h-flights">Flights</h2>
-    <div class="tools">
-      <label><input type="checkbox" id="showRepos"> show repositioning (hangar moves under 1 km)</label>
-      <label><input type="checkbox" id="showCrew" checked> show flights in crew seats</label>
-    </div>
     <div class="tablewrap"><table id="flights"></table></div>
   </section>
 
   <section aria-labelledby="h-trend">
     <h2 id="h-trend">Landing trend</h2>
     <div class="tools">
-      <label>Ship <select id="trendShip"></select></label>
-      <span>Each dot is a touchdown (as pilot, repositioning left out); the line is the average of the last 5.
-        Lower is gentler. Click a dot for its trace.</span>
+      <span>Each dot is a touchdown as pilot, repositioning always left out; the line is the average of the last 5.
+        Lower is gentler. Click a dot for its trace. Pick a ship above to see one ship's trend.</span>
     </div>
     <div class="chart" id="trend"></div>
   </section>
 
   <section aria-labelledby="h-landings">
     <h2 id="h-landings">Landings</h2>
-    <div class="tools"><span>Measured, not graded yet. Sink = how fast you came down at touchdown (m/s); drift = how fast
-      you were moving sideways. Click a landing for its black box trace.</span></div>
+    <div class="tools"><span>Measured, not graded yet. Sink = how fast you came down at touchdown (m/s); after a bounce the
+      hardest touch counts, as on the MFD. Drift = how fast you were moving sideways. Click a landing for its black box trace.</span></div>
     <div class="tablewrap"><table id="landings"></table></div>
     <div id="trace"></div>
   </section>
@@ -128,6 +149,105 @@ const sinkClass = s => s == null ? "" : s < 2 ? "ok" : s < 4 ? "" : s < 6 ? "war
 const sinkTxt = vs => vs == null ? "–" : (Math.max(0, -vs)).toFixed(1);
 let traceSpan = 15;                                 // seconds before touchdown the trace shows (15 or the whole 30)
 
+// ------------------------------------------------------------------ filters (kept in the address: #ship=…&period=…)
+const F0 = { period: "all", from: "", to: "", ship: "", seat: "", place: "", zone: "", repos: false };
+let F = { ...F0 };
+const DAY = 864e5;
+const isPilot = r => r === "PILOT";
+const dayAt = (str, end) => { if (!str) return null; const [y, m, d] = str.split("-").map(Number);
+                              return new Date(y, m - 1, d + (end ? 1 : 0)).getTime(); };
+const isoDay = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+function range() {                                  // [from, to) in ms, null = open
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  switch (F.period) {
+    case "today": return [today, null];
+    case "7d": return [today - 6 * DAY, null];
+    case "30d": return [today - 29 * DAY, null];
+    case "month": return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), null];
+    case "lastmonth": return [new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 1).getTime()];
+    case "custom": return [dayAt(F.from, false), dayAt(F.to, true)];
+    default: return [null, null];
+  }
+}
+const inRange = (ms, [lo, hi]) => (lo == null || ms >= lo) && (hi == null || ms < hi);
+const placeKey = p => p && (p.ids || p.path) ? (p.ids || p.path).join("/") : "";
+const placeIn = p => { if (!F.place) return true; const k = placeKey(p); return k === F.place || k.startsWith(F.place + "/"); };
+const zoneIs = p => !F.zone || (p && p.path && (F.zone === "armistice" ? !!p.armistice : !p.armistice));
+
+function filtered() {
+  const r = range(), repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
+  const landOf = new Map(data.landings.map(l => [l.flight, l]));
+  const seatOk = role => !F.seat || (F.seat === "pilot" ? isPilot(role) : !isPilot(role));
+  const flights = data.flights.filter(f => {
+    const l = landOf.get(f.flight);
+    return inRange(f.start, r) && (!F.ship || shipName(f.ship) === F.ship) && seatOk(f.role) && (F.repos || !f.reposition)
+      && (placeIn(f.frm) || placeIn(f.to)) && (!F.zone || (l && zoneIs(l.place)));
+  });
+  const landings = data.landings.filter(l => inRange(l.t, r) && (!F.ship || shipName(l.ship) === F.ship) && seatOk(l.role)
+    && (F.repos || !repos.has(l.flight)) && placeIn(l.place) && zoneIs(l.place));
+  return { flights, landings, repos };
+}
+
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  F = { ...F0 };
+  for (const k of Object.keys(F0)) if (q.has(k)) F[k] = k === "repos" ? q.get(k) === "1" : q.get(k);
+  if (!["all", "today", "7d", "30d", "month", "lastmonth", "custom"].includes(F.period)) F.period = "all";
+}
+function writeHash() {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(F)) if (v !== F0[k] && !((k === "from" || k === "to") && F.period !== "custom")) q.set(k, v === true ? "1" : v);
+  const h = q.toString();
+  history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+}
+
+function fillFilters() {                            // options from what's in the log, then the current choices
+  const opt = (v, t, on) => `<option value="${esc(v)}"${on ? " selected" : ""}>${esc(t)}</option>`;
+  const ships = [...new Set([...data.flights.map(f => shipName(f.ship)), ...data.landings.map(l => shipName(l.ship))])].sort();
+  if (F.ship && !ships.includes(F.ship)) ships.push(F.ship);
+  $("fShip").innerHTML = opt("", "Any ship", !F.ship) + ships.map(n => opt(n, n, n === F.ship)).join("");
+  // places: system › body › place, built from where you've actually been (the star level is skipped: one per system)
+  const tree = new Map();
+  for (const p of [...data.flights.flatMap(f => [f.frm, f.to]), ...data.landings.map(l => l.place)]) {
+    if (!p || !p.path || !p.path.length) continue;
+    const ids = p.ids || p.path;
+    for (let n = 1; n <= p.path.length; n++) {
+      if (n === 2 && p.path.length > 2) continue;
+      const k = ids.slice(0, n).join("/");
+      if (!tree.has(k)) tree.set(k, { k, name: p.path[n - 1], depth: n === 1 ? 0 : n - 2, sort: p.path.slice(0, n).join("\u0001") });
+    }
+  }
+  const places = [...tree.values()].sort((a, b) => a.sort.localeCompare(b.sort));
+  $("fPlace").innerHTML = opt("", "Anywhere", !F.place) + places.map(x =>
+    opt(x.k, "\u2003".repeat(x.depth) + x.name, x.k === F.place)).join("")
+    + (F.place && !tree.has(F.place) ? opt(F.place, "(not in this log)", true) : "");
+  $("fPeriod").value = F.period; $("fSeat").value = F.seat; $("fZone").value = F.zone; $("fRepos").checked = F.repos;
+  $("fRange").hidden = F.period !== "custom";
+  $("fFrom").value = F.from; $("fTo").value = F.to;
+  for (const [id, on] of [["fPeriod", F.period !== "all"], ["fShip", F.ship], ["fSeat", F.seat], ["fPlace", F.place], ["fZone", F.zone],
+                          ["fFrom", F.from], ["fTo", F.to]]) $(id).classList.toggle("on", !!on);
+  $("fClear").hidden = JSON.stringify(F) === JSON.stringify(F0);
+}
+
+function onFilter(e) {
+  const t = e.target;
+  if (t.id === "fPeriod") {
+    F.period = t.value;
+    if (F.period === "custom" && !F.from && !F.to) {           // start the range from the last 30 days
+      F.from = isoDay(Date.now() - 29 * DAY); F.to = isoDay(Date.now());
+    }
+  } else if (t.id === "fFrom") F.from = t.value;
+  else if (t.id === "fTo") F.to = t.value;
+  else if (t.id === "fShip") F.ship = t.value;
+  else if (t.id === "fSeat") F.seat = t.value;
+  else if (t.id === "fPlace") F.place = t.value;
+  else if (t.id === "fZone") F.zone = t.value;
+  else if (t.id === "fRepos") F.repos = t.checked;
+  else return;
+  writeHash(); render();
+}
+
 async function load() {
   $("status").textContent = "loading…";
   try {
@@ -146,55 +266,59 @@ function render() {
     + ` · ${d.flights.length} flight${d.flights.length === 1 ? "" : "s"} · ${d.landings.length} landing${d.landings.length === 1 ? "" : "s"}`
     + ` · ${d.sessions} session${d.sessions === 1 ? "" : "s"}` + (d.open.length ? ` · ${d.open.length} flight(s) without an end` : "");
   $("folder").textContent = d.folder ? `Folder: ${d.folder}` : "";   // shown as %APPDATA%\… (no user name in screenshots)
-  const real = d.flights.filter(f => !f.reposition);
-  const pic = real.filter(f => f.role === "PILOT");
+  fillFilters();
+  const V = filtered(), any = JSON.stringify(F) !== JSON.stringify(F0);
+  const allFlights = d.flights.filter(f => F.repos || !f.reposition).length, allLand = d.landings.filter(l => F.repos || !V.repos.has(l.flight)).length;
+  $("shown").innerHTML = any ? `Showing <b>${V.flights.length}</b> of ${allFlights} flights and <b>${V.landings.length}</b> of ${allLand} landings.`
+                               + (F.zone ? " Zone filters flights by where they landed." : "")
+                             : "";
+  const fl = V.flights;
+  const pic = fl.filter(f => isPilot(f.role));
   const sum = (a, k) => a.reduce((t, f) => t + (f[k] || 0), 0);
-  const ships = new Set(real.map(f => shipName(f.ship)));
+  const ships = new Set(fl.map(f => shipName(f.ship)));
   const cards = [
-    ["Flight time", hTotal(sum(real, "time_s")), `${real.length} flights`],
-    ["As pilot", hTotal(sum(pic, "time_s")), `${hTotal(sum(real, "time_s") - sum(pic, "time_s"))} in crew seats`],
-    ["Landings", d.landings.length, `${d.landings.filter(l => l.role === "PILOT").length} as pilot`],
+    ["Flight time", hTotal(sum(fl, "time_s")), `${fl.length} flight${fl.length === 1 ? "" : "s"}`],
+    ["As pilot", hTotal(sum(pic, "time_s")), `${hTotal(sum(fl, "time_s") - sum(pic, "time_s"))} in crew seats`],
+    ["Landings", V.landings.length, `${V.landings.filter(l => isPilot(l.role)).length} as pilot`],
     ["Ships", ships.size, ""],
-    ["Distance", km(sum(real, "dist_m")), "outside quantum travel"],
-    ["Quantum", km(sum(real, "qt_m")), `${sum(real, "jumps")} jumps`],
-    ["In atmosphere", hTotal(sum(real, "atmo_s")), ""],
+    ["Distance", km(sum(fl, "dist_m")), "outside quantum travel"],
+    ["Quantum", km(sum(fl, "qt_m")), `${sum(fl, "jumps")} jumps`],
+    ["In atmosphere", hTotal(sum(fl, "atmo_s")), ""],
   ];
   $("totals").innerHTML = cards.map(([k, v, e]) => `<div class="card"><small>${k}</small><b>${v}</b><em>${e || "&nbsp;"}</em></div>`).join("");
-  renderShips(real); renderFlights(); renderTrendPicker(); renderTrend(); renderLandings();
+  renderShips(V); renderFlights(V); renderTrend(V); renderLandings(V);
 }
 
-function renderShips(real) {
+function renderShips(V) {
+  // hours and landings follow the filters; currency never does (it's about now: the last 30 days, all places)
   const by = new Map(), now = Date.now();
-  for (const f of real) {
+  for (const f of V.flights) {
     const k = shipName(f.ship);
     const s = by.get(k) || { name: k, maker: f.ship && f.ship.maker, flights: 0, time: 0, pic: 0, last: 0 };
-    s.flights++; s.time += f.time_s || 0; if (f.role === "PILOT") s.pic += f.time_s || 0; s.last = Math.max(s.last, f.t);
+    s.flights++; s.time += f.time_s || 0; if (isPilot(f.role)) s.pic += f.time_s || 0; s.last = Math.max(s.last, f.t);
     by.set(k, s);
   }
-  const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
-  for (const l of data.landings) {
-    const s = by.get(shipName(l.ship));
-    if (!s || repos.has(l.flight)) continue;           // repositioning doesn't count, here or for currency
-    s.landings = (s.landings || 0) + 1;
-    if (l.role === "PILOT" && now - l.t < CURRENT_DAYS * 864e5) s.recent = (s.recent || 0) + 1;
-  }
+  for (const l of V.landings) { const s = by.get(shipName(l.ship)); if (s && !V.repos.has(l.flight)) s.landings = (s.landings || 0) + 1; }
+  const recent = new Map();
+  for (const l of data.landings) if (isPilot(l.role) && !V.repos.has(l.flight) && now - l.t < CURRENT_DAYS * DAY)
+    recent.set(shipName(l.ship), (recent.get(shipName(l.ship)) || 0) + 1);
   const rows = [...by.values()].sort((a, b) => b.time - a.time);
-  if (!rows.length) { $("ships").innerHTML = `<tbody><tr><td class="empty">No flights yet. Turn the black box on in the app and fly.</td></tr></tbody>`; return; }
+  if (!rows.length) { $("ships").innerHTML = `<tbody><tr><td class="empty">${data.flights.length ? "No flights match these filters."
+      : "No flights yet. Turn the black box on in the app and fly."}</td></tr></tbody>`; return; }
   $("ships").innerHTML = `<thead><tr><th>Ship</th><th class="n">Flights</th><th class="n">Flight time</th><th class="n">As pilot</th>
-    <th class="n">Landings</th><th>Last flown</th><th>Currency</th></tr></thead><tbody>` + rows.map(s => {
-      const days = Math.floor((now - s.last) / 864e5), cur = (s.recent || 0) >= CURRENT_LANDINGS;
+    <th class="n">Landings</th><th>Last flown</th><th>Currency <span class="dim">(always last ${CURRENT_DAYS} d)</span></th></tr></thead><tbody>` + rows.map(s => {
+      const days = Math.floor((now - s.last) / DAY), n = recent.get(s.name) || 0, cur = n >= CURRENT_LANDINGS;
       return `<tr><td>${esc(s.name)}${s.maker ? `<span class="tag">${esc(s.maker)}</span>` : ""}</td><td class="n">${s.flights}</td>
         <td class="n">${hTotal(s.time)}</td><td class="n">${hTotal(s.pic)}</td><td class="n">${s.landings || 0}</td>
         <td>${when(s.last)} <span class="dim">(${days ? days + " d ago" : "today"})</span></td>
-        <td>${cur ? `<span class="ok">CURRENT</span>` : `<span class="warn">not current</span>`} <span class="dim">${s.recent || 0} landing${s.recent === 1 ? "" : "s"} in ${CURRENT_DAYS} d</span></td></tr>`;
+        <td>${cur ? `<span class="ok">CURRENT</span>` : `<span class="warn">not current</span>`} <span class="dim">${n} landing${n === 1 ? "" : "s"} in ${CURRENT_DAYS} d</span></td></tr>`;
     }).join("") + "</tbody>";
 }
 
-function renderFlights() {
-  const repos = $("showRepos").checked, crew = $("showCrew").checked;
+function renderFlights(V) {
   const land = new Map(data.landings.map(l => [l.flight, l]));
-  const rows = data.flights.filter(f => (repos || !f.reposition) && (crew || f.role === "PILOT")).slice().reverse();
-  if (!rows.length) { $("flights").innerHTML = `<tbody><tr><td class="empty">No flights to show.</td></tr></tbody>`; return; }
+  const rows = V.flights.slice().reverse();
+  if (!rows.length) { $("flights").innerHTML = `<tbody><tr><td class="empty">${data.flights.length ? "No flights match these filters." : "No flights yet."}</td></tr></tbody>`; return; }
   $("flights").innerHTML = `<thead><tr><th>Take-off</th><th>Ship</th><th>Seat</th><th>Route</th><th class="n">Time</th>
     <th class="n">Distance</th><th class="n">Quantum</th><th class="n">Max G</th><th class="n">Touchdown</th><th>Remarks</th></tr></thead><tbody>`
     + rows.map(f => {
@@ -209,20 +333,21 @@ function renderFlights() {
     }).join("") + "</tbody>";
 }
 
-function renderLandings() {
-  const rows = data.landings.slice().reverse();
-  const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
-  if (!rows.length) { $("landings").innerHTML = `<tbody><tr><td class="empty">No landings yet.</td></tr></tbody>`; return; }
+let lastV = null;
+function renderLandings(V = lastV) {
+  lastV = V;
+  const rows = V.landings.slice().reverse(), repos = V.repos;
+  if (!rows.length) { $("landings").innerHTML = `<tbody><tr><td class="empty">${data.landings.length ? "No landings match these filters." : "No landings yet."}</td></tr></tbody>`; return; }
   $("landings").innerHTML = `<thead><tr><th>Touchdown</th><th>Ship</th><th>Place</th><th class="n">Elevation</th><th>Zone</th>
     <th class="n">Sink</th><th class="n">Peak sink</th><th class="n">Drift</th><th class="n">Approach ±</th><th class="n">Bounces</th>
     <th class="n">Slide</th><th class="n">Data</th></tr></thead><tbody>` + rows.map(l => {
       const m = l.m || {}, p = l.place || {};
       return `<tr class="click${selected === l.landing ? " sel" : ""}" data-id="${esc(l.landing)}" tabindex="0">
-        <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}</td><td>${esc(shipName(l.ship))}</td>
+        <td>${whenShort(l.t)}${l.role && l.role !== "PILOT" ? `<span class="tag">${esc(l.role)}</span>` : ""}${repos.has(l.flight) ? `<span class="tag">reposition</span>` : ""}${l.old_rules ? `<span class="tag" title="Measured with older rules and no trace kept to measure it again">old rules</span>` : ""}</td><td>${esc(shipName(l.ship))}</td>
         <td>${esc(placeName(p))}</td><td class="n">${m.elev_m == null ? "–" : Math.round(m.elev_m) + " m"}</td>
         <td class="dim">${p.path ? (p.armistice ? "armistice" : "armistice off") : "–"}</td>
         <td class="n ${sinkClass(sinkOf(m.vs))}">${sinkTxt(m.vs)}</td><td class="n ${sinkClass(sinkOf(m.peak_sink))}">${sinkTxt(m.peak_sink)}</td>
-        <td class="n">${fix(m.side, 1)}</td><td class="n">${fix(m.approach_sd, 2)}</td><td class="n">${m.bounces ?? "–"}</td>
+        <td class="n">${fix(m.side, 1)}</td><td class="n">${fix(m.approach_sd, 2)}</td><td class="n">${m.bounces ?? "–"}${m.bounces && m.vs_last != null && m.hard_s ? ` <span class="dim" title="Final touch">(last ${sinkTxt(m.vs_last)})</span>` : ""}</td>
         <td class="n">${m.slide_s == null ? "–" : fix(m.slide_s, 1) + " s"}</td>
         <td class="n ${m.rate_hz != null && m.rate_hz < 10 ? "warn" : "dim"}">${m.rate_hz == null ? "–" : Math.round(m.rate_hz) + " /s"}</td></tr>`;
     }).join("") + "</tbody>";
@@ -236,22 +361,10 @@ function ticks(lo, hi, n = 6) {                     // round tick values between
   return out;
 }
 
-function trendRows() {
-  const repos = new Set(data.flights.filter(f => f.reposition).map(f => f.flight));
-  const ship = $("trendShip").value;
-  return data.landings.filter(l => l.role === "PILOT" && !repos.has(l.flight) && l.m && l.m.vs != null
-                                   && (!ship || shipName(l.ship) === ship));
-}
-
-function renderTrendPicker() {
-  const sel = $("trendShip"), keep = sel.value;
-  const names = [...new Set(data.landings.filter(l => l.role === "PILOT").map(l => shipName(l.ship)))].sort();
-  sel.innerHTML = `<option value="">All ships</option>` + names.map(n => `<option${n === keep ? " selected" : ""}>${esc(n)}</option>`).join("");
-}
-
-function renderTrend() {
-  const rows = trendRows(), box = $("trend");
-  if (rows.length < 2) { box.innerHTML = `<div class="empty">The trend appears after two landings${$("trendShip").value ? " in this ship" : ""}.</div>`; return; }
+function renderTrend(V) {
+  const rows = V.landings.filter(l => isPilot(l.role) && !V.repos.has(l.flight) && l.m && l.m.vs != null), box = $("trend");
+  if (rows.length < 2) { box.innerHTML = `<div class="empty">The trend appears after two landings as pilot${
+      JSON.stringify(F) !== JSON.stringify(F0) ? " that match these filters" : ""}.</div>`; return; }
   const W = 1000, H = 240, L = 46, R = 16, T = 12, B = 30;
   const sinks = rows.map(l => sinkOf(l.m.vs)), top = Math.max(6, ...sinks) * 1.1;
   const X = i => L + (rows.length === 1 ? 0.5 : i / (rows.length - 1)) * (W - L - R);
@@ -307,6 +420,9 @@ async function showTrace(id) {
   for (const x of ticks(xmin, xmax, 8)) g += `<text x="${X(x)}" y="${H - 12}" text-anchor="middle" fill="#6f8475" font-size="12">${x === 0 ? "touchdown" : x + " s"}</text>`;
   g += `<text x="16" y="${T + (H - T - B) / 2}" fill="#9fb8a4" font-size="12" transform="rotate(-90 16 ${T + (H - T - B) / 2})" text-anchor="middle">m/s</text>`;
   g += `<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - B}" stroke="#63d6ff" stroke-dasharray="4 4"/>`;
+  const mm = (l && l.m) || {};
+  if (mm.hard_s && mm.hard_s >= xmin) g += `<line x1="${X(mm.hard_s)}" x2="${X(mm.hard_s)}" y1="${T}" y2="${H - B}" stroke="#ffb000" stroke-dasharray="2 4"/>
+    <text x="${X(mm.hard_s) + 4}" y="${T + 12}" fill="#ffb000" font-size="12">hardest touch</text>`;
   g += `<path d="${path(p => Yh(p.h), p => p.h != null && p.h < 2000)}" fill="none" stroke="#63d6ff" stroke-width="1.6" opacity=".55"/>`;
   g += `<path d="${path(p => Ys(p.drift), () => true)}" fill="none" stroke="#ffb000" stroke-width="1.8" opacity=".9"/>`;
   g += `<path d="${path(p => Ys(p.sink), () => true)}" fill="none" stroke="#3cff6e" stroke-width="2.6"/>`;
@@ -316,7 +432,10 @@ async function showTrace(id) {
   box.innerHTML = `<div class="trace"><div class="bar"><h3>${esc(shipName(l && l.ship))} · ${esc(placeName(l && l.place))} · ${when(l.t)}</h3>
       <button type="button" id="span">${traceSpan === 15 ? "Show the whole 30 s" : "Last 15 s only"}</button></div>
     <p>Touched down at <b class="${sinkClass(sk)}">${sk == null ? "–" : sk.toFixed(1)} m/s sink</b>${verdict ? ` (${verdict})` : ""} while drifting
-      <b>${fix(m.side, 1)} m/s</b> sideways${m.slide_s ? `, slid ${fix(m.slide_s, 1)} s` : ""}${m.bounces ? `, ${m.bounces} bounce${m.bounces > 1 ? "s" : ""}` : ""}.
+      <b>${fix(m.side, 1)} m/s</b> sideways${m.slide_s ? `, slid ${fix(m.slide_s, 1)} s` : ""}${m.bounces ? `, ${m.bounces} bounce${m.bounces > 1 ? "s" : ""}` : ""}.${
+      m.bounces && m.hard_s ? ` The sink is the hardest touch, ${fix(-m.hard_s, 1)} s before the final one at ${sinkTxt(m.vs_last)} m/s.` : ""}
+      ${l && l.remeasured ? `<span class="dim">Measured again with the current rules.</span>` : ""}
+      ${l && l.old_rules ? `<span class="dim">Measured with older rules (no trace kept to measure it again).</span>` : ""}
       ${m.rate_hz != null && m.rate_hz < 10 ? `<span class="warn">Coarse: ${Math.round(m.rate_hz)} samples/s (an older recording).</span>` : ""}</p>
     <svg viewBox="0 0 ${W} ${H}" ${SVGNS} role="img" aria-label="Sink rate, sideways drift and height above the gear over the seconds before touchdown">${g}</svg>
     <div class="legend"><span><i style="background:#3cff6e"></i>sink rate: how fast you're coming down (m/s, left)</span>
@@ -329,14 +448,15 @@ async function showTrace(id) {
 }
 
 $("reload").addEventListener("click", load);
-$("showRepos").addEventListener("change", renderFlights);
-$("showCrew").addEventListener("change", renderFlights);
-$("trendShip").addEventListener("change", renderTrend);
+$("filters").addEventListener("change", onFilter);
+$("fClear").addEventListener("click", () => { F = { ...F0 }; writeHash(); render(); });
+window.addEventListener("hashchange", () => { readHash(); if (data) render(); });
 $("trend").addEventListener("click", e => { const c = e.target.closest("circle[data-id]"); if (c) showTrace(c.dataset.id); });
 $("trend").addEventListener("keydown", e => { const c = e.target.closest("circle[data-id]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showTrace(c.dataset.id); } });
 $("landings").addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (tr) showTrace(tr.dataset.id); });
 $("landings").addEventListener("keydown", e => { const tr = e.target.closest("tr[data-id]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showTrace(tr.dataset.id); } });
 setInterval(() => { if (!document.hidden && data && data.on) load(); }, 30000);
+readHash();
 load();
 </script>
 </body>

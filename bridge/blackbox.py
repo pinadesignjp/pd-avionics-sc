@@ -44,6 +44,9 @@ G_STEP = 4.0               # ... and so is a value this far from the frame befor
 G_MUTE_S = 120.0           # after an impossible reading, G is ignored this long (a jump point transit reads 204 G,
                            # then a slowly falling 43 ... 24 G for the rest of the ~90 s transit)
 
+MEASURE_V = 2              # bump when measure() changes; older landings are measured again from their windows
+SINK_S = 0.5               # sink at touchdown = mean over this long in the air before the ground flag (as landings.py)
+SETTLED_S = 10.0           # a touch this soon before the next one was a bounce of the same landing (as landings.py)
 QT_TRAVELING = "QUANTUM_TRAVEL_STATE_TRAVELING"
 
 
@@ -123,37 +126,64 @@ def debug_of(frame):
     return out or None
 
 
+def touches_of(rows, td, chain_s=SETTLED_S):
+    """Times the ship touched down in this landing, oldest first; the last is td. Earlier touches count while each
+    came within chain_s of the next (a bounce), as the MFD's landing watch counts them (landings.py)."""
+    T, LND = 0, 5
+    starts, prev = [], None
+    for r in rows:
+        if r[T] > td + 0.002:         # row times are rounded to the ms, td isn't
+            break
+        if r[LND] and prev is not None and not prev:
+            starts.append(r[T])
+        prev = r[LND]
+    if not starts:
+        return [td]
+    out = [starts[-1]]
+    for t in reversed(starts[:-1]):
+        if out[0] - t > chain_s:
+            break
+        out.insert(0, t)
+    return out
+
+
 def measure(rows, td):
-    """Numbers for one landing from its window rows (SAMPLE_COLS) and the touchdown time. Measurements only."""
+    """Numbers for one landing from its window rows (SAMPLE_COLS) and the touchdown time. Measurements only.
+    After a bounce the hardest touch counts (vs, side), like the MFD's landing message; vs_last is the final one."""
     T, VS, SPD, RAD, ALT, LND, GEAR, G, DENS = range(9)
     if not rows:
         return {}
-    td -= 0.002      # row times are rounded to the ms, td isn't: without this the first frame on the ground could count
-                     # as before the touchdown (a bounce that never was, and a sink rate up to 10 % too low)
-    before = [r for r in rows if r[T] < td]
-    air = [r for r in before if r[T] >= td - 0.5] or before[-1:]
-    m = {"rate_hz": None, "vs": None, "side": None}
+    touch = touches_of(rows, td)   # (each is the time of the first frame on the ground, so "before" is exact)
+    m = {"mv": MEASURE_V, "rate_hz": None, "vs": None, "side": None}
     span = rows[-1][T] - rows[0][T]
     if span > 0:
         m["rate_hz"] = round((len(rows) - 1) / span, 1)
-    if air:
-        m["vs"] = round(sum(r[VS] for r in air) / len(air), 2)
-        m["side"] = round(sum(math.sqrt(max(0.0, r[SPD] ** 2 - r[VS] ** 2)) for r in air) / len(air), 2)
-    near = [r[VS] for r in rows if td - 1.0 <= r[T] <= td + 0.25]
+
+    def air_at(tt):      # (vs, sideways) over the last SINK_S in the air before a touch
+        before = [r for r in rows if r[T] < tt - 0.001 and not r[LND]] or [r for r in rows if r[T] < tt - 0.001]
+        air = [r for r in before if r[T] >= tt - SINK_S] or before[-1:]
+        if not air:
+            return None
+        return (sum(r[VS] for r in air) / len(air),
+                sum(math.sqrt(max(0.0, r[SPD] ** 2 - r[VS] ** 2)) for r in air) / len(air))
+
+    each = [(tt, air_at(tt)) for tt in touch]
+    each = [(tt, v) for tt, v in each if v]
+    if each:
+        hard_t, (vs, side) = min(each, key=lambda x: x[1][0])
+        m["vs"], m["side"] = round(vs, 2), round(side, 2)
+        m["vs_last"] = round(each[-1][1][0], 2)
+        m["hard_s"] = round(hard_t - touch[-1], 2)          # when the hardest touch was, from the final one (0 = it)
+    near = [r[VS] for r in rows if any(tt - 1.0 <= r[T] <= tt + 0.25 for tt in touch)]
     m["peak_sink"] = round(min(near), 2) if near else None
-    app = [r[VS] for r in rows if td - 10.0 <= r[T] < td - 0.5]
+    first = touch[0]
+    app = [r[VS] for r in rows if first - 10.0 <= r[T] < first - 0.5]
     if len(app) >= 3:
         mean = sum(app) / len(app)
         m["approach_vs"] = round(mean, 2)
         m["approach_sd"] = round(math.sqrt(sum((v - mean) ** 2 for v in app) / len(app)), 2)
-    # touches before this one in the last 10 s (landed again after being airborne) = bounces
-    seg, prev = 0, 0
-    for r in rows:
-        if td - 10.0 <= r[T] < td:
-            if r[LND] and not prev:
-                seg += 1
-            prev = r[LND]
-    m["bounces"] = seg
+    m["bounces"] = len(touch) - 1
+    td = touch[-1] - 0.002     # the after-part starts with the final touch's first ground frame
     after = [r for r in rows if r[T] >= td]
     if after:
         m["ground_speed"] = round(after[0][SPD], 2)
@@ -492,11 +522,58 @@ def logbook(folder):
     flights = [e for e in ev if e.get("ev") == "flight"]
     done = {e.get("flight") for e in flights}
     open_flights = [e for e in ev if e.get("ev") == "takeoff" and e.get("flight") not in done]
-    return {"v": 1, "folder": folder, "flights": flights, "open": open_flights,
-            "landings": [e for e in ev if e.get("ev") == "landing"],
+    landings = [e for e in ev if e.get("ev") == "landing"]
+    remeasure(folder, landings)
+    return {"v": 1, "folder": folder, "flights": flights, "open": open_flights, "measure_v": MEASURE_V,
+            "landings": landings,
             "jumps": [e for e in ev if e.get("ev") == "qt_start"],
             "sessions": sum(1 for e in ev if e.get("ev") == "session"),
             "events": len([e for e in ev if e.get("ev") in keep])}
+
+
+REMEASURED = "measures.json"     # landings measured again with today's rules, by landing id (events stay as written)
+
+
+def remeasure(folder, landings):
+    """Landings written with older measuring rules get today's numbers from their kept windows (once; the result is
+    kept in REMEASURED, so it survives the window being pruned later). In place: l["m"] replaced, l["remeasured"]
+    set. Landings with older rules and no window keep their numbers and get l["old_rules"]."""
+    path = os.path.join(folder, REMEASURED)
+    try:
+        with open(path, encoding="utf-8") as f:
+            cache = json.load(f)
+        if not isinstance(cache, dict) or cache.get("mv") != MEASURE_V:
+            cache = {}
+    except (OSError, ValueError):
+        cache = {}
+    got = cache.get("m") if isinstance(cache.get("m"), dict) else {}
+    changed = False
+    for l in landings:
+        m = l.get("m") or {}
+        if m.get("mv") == MEASURE_V:
+            continue
+        lid = l.get("landing")
+        if lid not in got and l.get("window"):
+            w = landing_window(folder, lid)
+            if w and w.get("rows") and w.get("cols") == SAMPLE_COLS:
+                try:
+                    got[lid] = measure(w["rows"], float(w["td"]))
+                    changed = True
+                except (TypeError, ValueError, IndexError):
+                    got[lid] = None
+                    changed = True
+        if got.get(lid):
+            l["m"], l["remeasured"] = got[lid], True
+        else:
+            l["old_rules"] = True
+    if changed:
+        tmp = path + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"mv": MEASURE_V, "m": got}, f, separators=(",", ":"))
+            os.replace(tmp, path)
+        except OSError:
+            pass
 
 
 def landing_window(folder, lid):

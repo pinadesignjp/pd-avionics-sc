@@ -228,8 +228,11 @@ fuel, and the numbers of every landing (sink rate at touchdown, drift, how stead
 the ground's elevation), plus a short recording around each touchdown. DEMO flights aren't logged.
 
 **Logbook** opens it in your browser: total and per-ship hours, whether you're *current* on a ship (landings in
-the last 30 days), every flight with its route, and every landing — click one to see its trace. Landings are
-measured, not graded yet: grades come once there's enough data to tune them.
+the last 30 days), every flight with its route, and every landing — click one to see its trace. The filter bar
+at the top narrows everything at once: a period, a ship, pilot or crew seats, a place (a system, a planet or moon,
+or one spot) and armistice or not; the address keeps your filters, so a bookmark brings the same view back.
+Landings are measured, not graded yet: grades come once there's enough data to tune them. After a bounce the
+hardest touch counts, the same as on the MFD.
 
 The files are in `%APPDATA%\SC Telemetry\blackbox`. Past 500 MB the oldest touchdown recordings and flight
 tracks are removed; the log itself is kept. Old recordings can be added with `tools/blackbox_replay.py`.
