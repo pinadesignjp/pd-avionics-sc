@@ -34,14 +34,14 @@ import hub as hubmod
 import keys
 import winsys
 
-APP_NAME = "SC Telemetry Hub"
+APP_NAME = bridge.APP_NAME
 # Kept under the old name on purpose: the data folder (winsys.data_dir: settings, mute, radar offsets, recordings,
 # logs) and the "Start with Windows" entry (winsys.RUN_NAME). Renaming those would lose settings / leave a
 # stale autostart entry behind.
 ICON_FILE = "icon.png"                        # optional window icon next to this file (square PNG, e.g. 256x256)
 PLUGIN_ID = "com.pinadesign.sctelemetry"
 LINKS = (("pinadesign.jp", "https://pinadesign.jp"),
-         ("github.com/pinadesignjp/sc-telemetry", "https://github.com/pinadesignjp/sc-telemetry"))
+         (bridge.HOME_URL.split("://", 1)[-1], bridge.HOME_URL))
 HERE = os.path.dirname(os.path.abspath(__file__))
 # where the plugin and the guides sit: next to the exe, or the repo while developing
 APP_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(HERE)
@@ -1654,7 +1654,7 @@ class Info:
         w.resizable(False, False)
         pad = {"padx": 18, "anchor": "w"}
 
-        tk.Label(w, text="SC TELEMETRY HUB", font=app.f_title, fg=TEXT, bg=BG).pack(pady=(16, 0), **pad)
+        tk.Label(w, text=APP_NAME.upper(), font=app.f_title, fg=TEXT, bg=BG).pack(pady=(16, 0), **pad)
         tk.Label(w, text=f"version {bridge.VERSION}  ·  by pinadesign", font=app.f, fg=LABEL, bg=BG).pack(**pad)
         tk.Label(w, text="Live Star Citizen telemetry for your cockpit: voice callouts, MFD panel,\n"
                          "Stream Deck and force feedback.", font=app.f, fg=TEXT, bg=BG, justify="left"

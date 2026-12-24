@@ -78,6 +78,8 @@ except ImportError:                                       # older websockets: we
     SERVES_PAGES = False
 
 VERSION = "0.8.3-test.1"
+APP_NAME = "SC Telemetry Hub"      # the name users see (app title, logbook page); one place, for the rename
+HOME_URL = "https://github.com/pinadesignjp/sc-telemetry"
 
 clients = set()
 panels = set()                     # Stream Deck settings panels (catalog only, no frames)
@@ -503,6 +505,7 @@ def serve_logbook(path, query):
     if path == "/logbook/data.json":
         data = blackbox.logbook(blackbox_folder())
         data["on"] = bbox["rec"] is not None
+        data["app"] = {"name": APP_NAME, "version": VERSION, "home": HOME_URL}
         appdata = os.environ.get("APPDATA")                  # the page shows %APPDATA%\..., not the user's name
         if appdata and data["folder"].lower().startswith(appdata.lower()):
             data["folder"] = "%APPDATA%" + data["folder"][len(appdata):]
