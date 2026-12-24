@@ -830,21 +830,26 @@ function overlay() {
   return linkOverlay() || (g("vehicle.state") ? null : `NOT SEATED<small>sit in a pilot seat</small>`);
 }
 // Ship power off with you in the seat: the screens go nearly dark, like real avionics off the bus. Seated with no ship
-// data is the same thing (the game sends no vehicle block until the power plant is on). The SUIT page doesn't care
-// about the ship; brightness, the tools popup, timers and the message line keep working. Setting: hub.power_off_look.
-const COLD_DELAY_MS = 1500;                    // a flicker or a power cycle doesn't blank the screens
-const cold = { since: 0, ship: null };
+// data is the same thing (the game sends no vehicle block until the power plant is on), and so is being on foot: the
+// screens belong to the ship, so they don't light up because you stood up. The SUIT page is yours, not the ship's,
+// and stays lit; brightness, the tools popup, timers and the message line keep working. Setting: hub.power_off_look.
+const COLD_DELAY_MS = 1500;                    // from a running ship only: a flicker or a power cycle doesn't blank them
+const cold = { since: 0, ship: null, foot: false, powered: false, quick: false };
 function trackCold() {                         // every frame
-  const seated = (g("actor.state.locomotion") || "").endsWith("SEATED"), v = g("vehicle.state");
+  const loc = g("actor.state.locomotion") || "", seated = loc.endsWith("SEATED"), v = g("vehicle.state");
   if (v && V("name")) cold.ship = V("name");
   if (!seated) cold.ship = null;
-  const off = seated && (!v || !pw("powerplants"));
-  cold.since = off ? cold.since || performance.now() : 0;
+  const powered = seated && !!v && !!pw("powerplants");
+  const off = !!loc && !powered;               // no actor data at all (loading, spawning): leave the screens alone
+  if (!off) { Object.assign(cold, { since: 0, foot: false, powered }); return; }
+  if (!cold.since) Object.assign(cold, { since: performance.now(), quick: !cold.powered });
+  Object.assign(cold, { foot: !seated, powered: false });
 }
 const powerOffLook = () => (hubSt && hubSt.power_off_look === "lit" ? "lit" : "dark");
-const isCold = sid => !!cold.since && performance.now() - cold.since > COLD_DELAY_MS && powerOffLook() === "dark"
+const isCold = sid => !!cold.since && (cold.quick || performance.now() - cold.since > COLD_DELAY_MS) && powerOffLook() === "dark"
   && sv[sid].page !== "BIO" && !linkOverlay();
 function coldView() {
+  if (cold.foot) return `<div class="cold"><div class="st">NOT SEATED</div></div>`;
   const air = g("vehicle.state") && !V("flight.state.is_landed");
   return `<div class="cold">${cold.ship ? `<div class="nm">${esc(cold.ship.toUpperCase())}</div>` : ""}
     <div class="st${air ? " warn" : ""}">POWER OFF</div><small>MASTER · press twice to power up</small></div>`;
@@ -2154,7 +2159,7 @@ const osbsOf = sid => {
   const page = sv[sid].page, map = OSB[page] || {}, o = [];
   setOf(sid).tabs.forEach((nm, i) => (o[i + 1] = nm && { label: TAB_LABEL[nm] || nm, sel: page === nm, tab: nm }));
   const dark = isCold(sid);
-  for (let k = 6; k <= 20; k++) o[k] = (dark ? COLD_KEYS[k] : map[k]) || null;
+  for (let k = 6; k <= 20; k++) o[k] = (dark ? (cold.foot ? null : COLD_KEYS[k]) : map[k]) || null;
   if (dark) for (let k = 1; k <= 5; k++) if (o[k]) o[k] = { ...o[k], dark: true };
   if (toolsOn(sid)) {
     if (sv[sid].tools) {                         // the popup's keys replace the page's
