@@ -334,7 +334,8 @@ async def player_op(ws, msg):
     if pb["folder"] is None:
         reply = {"op": "error", "id": msg.get("id"), "err": "not_player"}
     elif op == "list":
-        reply = {"op": "player.list", "id": msg.get("id"), "files": playback.list_recordings(pb["folder"])}
+        reply = {"op": "player.list", "id": msg.get("id"), "files": playback.list_recordings(pb["folder"]),
+                 "app": {"name": APP_NAME, "version": VERSION, "home": HOME_URL}}
     elif op == "open":
         path = playback.safe_path(pb["folder"], msg.get("name"))
         if not path:

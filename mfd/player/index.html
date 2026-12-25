@@ -12,7 +12,20 @@
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 15px/1.4 "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", system-ui, sans-serif; }
   main { max-width: 1480px; margin: 0 auto; padding: 24px 20px 60px; display: grid; grid-template-columns: 330px 1fr; gap: 20px; }
-  header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 20px; }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 20px; }
+  .brand { flex-basis: 100%; margin-bottom: -14px; color: var(--label); font-size: 13px; letter-spacing: .08em; }
+  footer { grid-column: 1 / -1; margin-top: 16px; color: var(--dim); font-size: 13px; }
+  footer a, dialog a { color: var(--cyan); }
+  .sep { margin: 0 6px; }
+  dialog { max-width: 560px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+           border-radius: 6px; padding: 20px 22px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  dialog h2 { margin: 0; font-size: 20px; letter-spacing: .02em; text-transform: none; color: var(--text); }
+  dialog .ver { color: var(--label); margin: 2px 0 14px; }
+  dialog p { margin: 0 0 10px; color: var(--label); }
+  dialog p b { color: var(--text); font-weight: 500; }
+  dialog .row { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 12px; }
+  dialog .dim { color: var(--dim); }
   h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: .06em; }
   h1 span { color: var(--cyan); }
   .status { color: var(--label); font-size: 14px; }
@@ -72,7 +85,7 @@
 </head>
 <body>
 <main>
-  <header><h1>DATA PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
+  <header><div class="brand" id="brand"></div><h1>DATA PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
 
   <section>
     <button type="button" id="fold" title="Show / hide the list of recordings" aria-expanded="true">
@@ -117,6 +130,21 @@
     </div>
     <div class="box" id="markersBox"><table><tbody id="markers"><tr><td class="empty">Markers appear when a recording is open.</td></tr></tbody></table></div>
   </section>
+  <footer><span id="appver"></span><span class="sep">·</span>Plays recordings kept on this PC only.<span
+    class="sep">·</span><a href="#" id="infoLink">Info</a></footer>
+  <dialog id="info" aria-labelledby="infoTitle">
+    <h2 id="infoTitle">Data Player</h2>
+    <div class="ver" id="infoVer"></div>
+    <p>Plays the app's <b>recordings</b> back on your cockpit windows, so you can look at a flight again, step through
+      it, and take screenshots or clips. It's not an in-game replay: the game isn't involved, and no keys are sent to it.</p>
+    <p><b>Your data stays yours.</b> The recordings are files on this PC, played only here (127.0.0.1).
+      No data is uploaded to external servers. Nothing played here goes into your logbook.</p>
+    <p>An independent fan project, not affiliated with or endorsed by Cloud Imperium Games. Star Citizen is a
+      trademark of Cloud Imperium Games.</p>
+    <p id="infoLinks"></p>
+    <div class="row"><span class="dim">by <a href="https://pinadesign.jp" target="_blank" rel="noopener">pinadesign</a></span>
+      <button type="button" id="infoClose">Close</button></div>
+  </dialog>
 </main>
 <script>
 "use strict";
@@ -147,7 +175,7 @@ function connect() {
   ws.onclose = () => { $("status").textContent = "not connected - is the app running the player?"; setTimeout(connect, 2000); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.op === "player.list") { files = m.files || []; drawFiles(); return; }
+    if (m.op === "player.list") { files = m.files || []; drawFiles(); brand(m.app); return; }
     if (m.op === "player.opened") { rec = m; drawRec(); return; }
     if (m.op === "error") {
       $("status").textContent = m.err === "not_player" ? "the app isn't in player mode - press Player in the app" : "error: " + m.err;
@@ -246,7 +274,7 @@ $("bFrameF").onclick = () => send("player.step", { dir: "on" });
 $("bPrevM").onclick = () => jumpMarker(-1);
 $("bNextM").onclick = () => jumpMarker(1);
 document.addEventListener("keydown", e => {
-  if (!rec || e.target.tagName === "INPUT" && e.key !== " ") return;
+  if (!rec || $("info").open || e.target.tagName === "INPUT" && e.key !== " ") return;
   const k = e.key;
   if (k === " ") { e.preventDefault(); send("player.toggle"); }
   else if (k === "ArrowLeft") { e.preventDefault(); seek(pos() - (e.shiftKey ? 30 : 5)); }
@@ -257,6 +285,19 @@ document.addEventListener("keydown", e => {
   else if (k === "]") jumpMarker(1);
   else if (k === "Home") seek(0);
 });
+function brand(app) {
+  if (!app || !app.name) return;
+  document.title = `Data Player · ${app.name}`;
+  $("brand").textContent = app.name;
+  $("appver").textContent = `${app.name} ${app.version}`;
+  $("infoTitle").textContent = `${app.name} · Data Player`;
+  $("infoVer").textContent = `version ${app.version}`;
+  const h = String(app.home || "");
+  $("infoLinks").innerHTML = /^https:\/\//.test(h) ? `<a href="${h}" target="_blank" rel="noopener">Project page</a><span class="sep">·</span>`
+    + `<a href="${h}/issues" target="_blank" rel="noopener">Something wrong? Report it</a>` : "";
+}
+$("infoLink").addEventListener("click", e => { e.preventDefault(); $("info").showModal(); });
+$("infoClose").addEventListener("click", () => $("info").close());
 connect();
 </script>
 </body>
