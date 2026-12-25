@@ -44,6 +44,11 @@
   th, td { padding: 7px 9px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
   th { font-size: 12px; font-weight: 600; letter-spacing: .1em; color: var(--label); text-transform: uppercase; position: sticky; top: 0; background: var(--panel); }
   td.n, th.n { text-align: right; }
+  /* flights' touchdown cell: badge, then the sink with its number right-aligned in a fixed box, so the badges line
+     up in a column whatever the number's width (16.1 vs 2.1) */
+  td.td-sink { text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.td-sink .grade { margin-right: 6px; }
+  td.td-sink .num { display: inline-block; min-width: 2.6em; text-align: right; }
   tbody tr:last-child td { border-bottom: none; }
   tr.click { cursor: pointer; } tr.click:hover td, tr.sel td { background: #13201b; }
   .dim { color: var(--dim); } .ok { color: var(--ok); } .warn { color: var(--amber); } .bad { color: var(--red); }
@@ -370,7 +375,7 @@ function renderFlights(V) {
   const rows = V.flights.slice().reverse();
   if (!rows.length) { $("flights").innerHTML = `<tbody><tr><td class="empty">${data.flights.length ? "No flights match these filters." : "No flights yet."}</td></tr></tbody>`; return; }
   $("flights").innerHTML = `<thead><tr><th>Take-off</th><th>Ship</th><th>Seat</th><th>Route</th><th class="n">Time</th>
-    <th class="n">Distance</th><th class="n">Quantum</th><th class="n">Max G</th><th class="n">Touchdown</th><th>Remarks</th></tr></thead><tbody>`
+    <th class="n">Distance</th><th class="n">Quantum</th><th class="n">Max G</th><th>Touchdown</th><th>Remarks</th></tr></thead><tbody>`
     + rows.map(f => {
       const l = land.get(f.flight), vs = l && l.m ? l.m.vs : null;
       const remarks = [f.reposition ? "repositioning" : "", f.how !== "landing" ? "no landing seen" : "",
@@ -379,7 +384,7 @@ function renderFlights(V) {
       return `<tr><td>${whenShort(f.start)}</td><td>${esc(shipName(f.ship))}</td><td class="${f.role === "PILOT" ? "" : "dim"}">${esc(f.role || "–")}</td>
         <td>${a === b ? `${esc(a)} <span class="dim">(local)</span>` : `${esc(a)} <span class="dim">→</span> ${esc(b)}`}</td><td class="n">${hm(f.time_s)}</td><td class="n">${km(f.dist_m)}</td>
         <td class="n">${f.jumps ? `${f.jumps} · ${km(f.qt_m)}` : "–"}</td><td class="n">${fix(f.max_g, 1)}</td>
-        <td class="n ${sinkClass(sinkOf(vs))}">${vs == null ? "–" : `${l.grade ? gradeHtml(l) + " " : ""}sink ${sinkTxt(vs)} m/s`}</td><td class="dim">${esc(remarks)}</td></tr>`;
+        <td class="td-sink ${sinkClass(sinkOf(vs))}">${vs == null ? "–" : `${l.grade ? gradeHtml(l) : `<span class="grade" style="visibility:hidden">–</span>`}sink <span class="num">${sinkTxt(vs)}</span> m/s`}</td><td class="dim">${esc(remarks)}</td></tr>`;
     }).join("") + "</tbody>";
 }
 
