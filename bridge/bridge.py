@@ -403,7 +403,7 @@ async def player_send(i):
     jump = pb.get("jumped", False)
     pb.update(sim=SIM_BASE + rt, sent=(pb["rec"], i), jumped=False)
     _count()
-    msg = {"status": "live", "replay": round(rt, 1), "t": time.time(), "frame": frame}
+    msg = {"status": "live", "replay": round(rt, 3), "t": time.time(), "frame": frame}   # ms: pages measure motion on it
     if hold:
         msg["hold"] = True
     if jump:
@@ -1433,7 +1433,7 @@ async def replay_loop(path, speed, start, loop=0.0, freeze=False):
                 await asyncio.sleep(max(0.0, (rt - prev) / speed))
             prev = rt
             _count()
-            await broadcast({"status": "live", "replay": round(rt, 1), "t": time.time(), "frame": r["frame"]})
+            await broadcast({"status": "live", "replay": round(rt, 3), "t": time.time(), "frame": r["frame"]})
         if loop > 0:
             start = first_start                     # photo loop: same few seconds again
             continue

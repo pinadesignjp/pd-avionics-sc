@@ -514,6 +514,7 @@ const SPACE_RALT_M = 20000;   // radar readings above this don't count as "near 
 // Connie measured ~35-45 m on 2026-12-08 (tower flyby, lights as marker) -> L.
 const TERR_SIZES = { S: 10, M: 20, L: 40, XL: 70 };
 const TERR_EDGE_M = 6;        // ground jumping at least this much...
+const TERR_GEAR_M = 20;       // the gear moving shifts the radar's origin by a few metres (Connie ~14 m parked): less than this
 const TERR_EDGE_SLOPE = 2;    // ...and steeper than this (metres up per metre along) = an edge (tower lip: +15 / -13 m)
 const TERR_TURN_DEG = 25;     // turned more than this since an edge -> it's no longer behind the tail
 const TERR_MARGIN_M = 5;      // extra distance before TAIL CLEAR
@@ -556,9 +557,8 @@ function connect() {
     quietLink = m.status === "connected" && m.note === "quiet";   // 5.0: connected, but the game sends nothing
     // a held frame (the player paused, a freeze) is shown, not tracked: nothing moves while time stands still.
     // A jump (the player seeked) starts the ground trail over, so it doesn't join two moments.
-    jpTick(m);
-    if (m.jump) { tr.pts = []; tr.edges = []; tr.lastG = null; tr.lastT = 0; jpReset(); }
-    if (m.frame && m.hold) { F = m.frame; lastFrame = performance.now(); tr.lastT = performance.now(); }
+    if (jpTick(m) || m.jump) { tr.pts = []; tr.edges = []; tr.lastG = null; tr.lastT = 0; jpReset(); turn.hist = []; turn.valid = false; gp.mute = 0; gp.last = null; }
+    if (m.frame && m.hold) { F = m.frame; lastFrame = performance.now(); tr.lastT = simMs(); }
     else if (m.frame) { F = m.frame; lastFrame = performance.now(); fpsCount++; trackRadar(); trackCallouts(); trackTerrain(); trackTurn(); trackShip(); trackCold(); trackG(); trackRange(); trackBio(); trackQT(); trackJP(); }
   };
 }
@@ -1157,7 +1157,7 @@ function trackCallouts() {
 function trackTurn() {
   const h = V("flight.instruments.heading"), dens = +V("flight.instruments.atmospheric_density") || 0;
   const ra = radarAlt();
-  const now = performance.now();
+  const now = simMs();
   // near a body = some air OR a radar-altitude reading (airless moons); heading is meaningless in open space
   if (h == null || (dens <= 0 && ra == null)) { turn.hist = []; turn.rate = 0; turn.valid = false; return; }
   turn.hist.push({ t: now, h: +h });
@@ -1273,7 +1273,7 @@ function fpaLadder(fpa) {
 const G_SPIKE = 25, G_STEP = 4, G_MUTE_MS = 120000;
 const gp = { ship: null, peak: 0, last: null, mute: 0 };
 function trackG() {                            // every frame
-  const cls = V("class_name"), raw = V("flight.instruments.g_meter.current"), now = performance.now();
+  const cls = V("class_name"), raw = V("flight.instruments.g_meter.current"), now = simMs();
   if (!cls || raw == null) return;              // no ship data (power off, on foot): keep the peak for when it's back
   if (cls !== gp.ship) Object.assign(gp, { ship: cls, peak: 0, last: null, mute: 0 });
   const g = +raw;
@@ -1283,7 +1283,7 @@ function trackG() {                            // every frame
   if (ok && g > gp.peak) gp.peak = g;
 }
 function gMeter() {
-  const muted = performance.now() < gp.mute;    // after a glitch the reading decays for a minute or two (204, 43, 12, 8.7 G…)
+  const muted = simMs() < gp.mute;    // after a glitch the reading decays for a minute or two (204, 43, 12, 8.7 G…)
   const c = muted ? 0 : +V("flight.instruments.g_meter.current") || 0, mx = gp.peak, top = Math.max(mx * 1.25, 2);
   return `<div class="meter">G LOAD<b>${muted ? "—" : c.toFixed(1)} / ${mx ? mx.toFixed(1) : "—"}</b><div class="bar">
     <i style="width:calc(${Math.min(1, c / top) * 100}% - 2px)"></i>${mx ? `<u style="left:${(mx / top) * 100}%"></u>` : ""}</div></div>`;
@@ -1327,7 +1327,7 @@ const tr = { pts: [], edges: [], dist: 0, z: 0, lastT: 0, lastG: null, hNow: nul
   },
 };
 function trackTerrain() {
-  const now = performance.now(), dt = tr.lastT ? Math.min(0.5, (now - tr.lastT) / 1000) : 0;
+  const now = simMs(), dt = tr.lastT ? Math.max(0, Math.min(0.5, (now - tr.lastT) / 1000)) : 0;
   tr.lastT = now;
   if (!g("vehicle.state")) { tr.pts = []; tr.edges = []; tr.lastG = null; tr.hNow = null; return; }
   const I = k => +V("flight.instruments." + k) || 0;
@@ -1343,12 +1343,15 @@ function trackTerrain() {
   if (h == null) { tr.lastG = null; tr.hNow = null; return; }
   const gnd = tr.z - h;
   tr.hNow = h;
-  if (tr.lastG && now - tr.gearT > 1500 && !landed) {
+  if (tr.lastG && !landed) {
     const dg = gnd - tr.lastG.g, dd = tr.dist - tr.lastG.d;
+    // for 1.5 s after the gear moves, only a jump bigger than the gear can make is an edge (2026-12-25: gear down
+    // at 11:22.64, a 117 m drop into a hangar at 11:23.47 went unmarked)
+    const gearSettling = now - tr.gearT <= 1500 && Math.abs(dg) < TERR_GEAR_M;
     // Climbing or sinking almost straight up/down (hangar shafts): the radar beam slides off or onto a floor
     // with no ground actually passing underneath. Not an edge. (Recording 2026-12-09, 14:59.6.)
     const hsp = Math.sqrt(Math.max(0, spd * spd - vs * vs)), vertical = Math.abs(vs) > 1 && hsp < 0.5 * Math.abs(vs);
-    if (!vertical && Math.abs(dg) >= TERR_EDGE_M && Math.abs(dg) / Math.max(dd, 0.3) >= TERR_EDGE_SLOPE && dd < 15) {
+    if (!vertical && !gearSettling && Math.abs(dg) >= TERR_EDGE_M && Math.abs(dg) / Math.max(dd, 0.3) >= TERR_EDGE_SLOPE && dd < 15) {
       const prevE = tr.edges[tr.edges.length - 1];
       if (prevE && tr.dist - prevE.d < 3) { prevE.g1 = gnd; prevE.d = tr.dist; }
       else tr.edges.push({ d: tr.dist, g0: tr.lastG.g, g1: gnd, hdg: tr.hdg });
@@ -1714,15 +1717,20 @@ const jp = { run: null, prev: null, plateau: 0, approach: false, bags: {}, eq: {
 // speed runs it faster, and the transit time is the real one. jpReset(): a seek (or live <-> recording) starts over.
 const jpClk = { rt: null, at: 0, held: false };
 let replaying = false;                         // frames come from a recording, not the game
-function jpTick(m) {
-  const rec = m.replay != null;
-  if (rec !== replaying) jpReset();
+function jpTick(m) {                          // true when the clock switched (live <-> recording, or a recording went
+  const rec = m.replay != null;                 // back in time, as DEMO does when it loops): start over, like a seek
+  const switched = rec !== replaying || (rec && m.frame && jpClk.rt != null && +m.replay < jpClk.rt - 1);
   replaying = rec;
   if (rec && m.frame) { jpClk.rt = +m.replay; jpClk.at = performance.now(); jpClk.held = !!m.hold; }
+  return switched;
 }
 const jpNow = () => replaying && jpClk.rt != null
   ? jpClk.rt + (jpClk.held ? 0 : Math.min(.25, (performance.now() - jpClk.at) / 1000)) : performance.now() / 1000;
 function jpReset() { jp.run = null; jp.prev = null; jp.plateau = 0; jp.approach = false; }
+// The same clock in ms for the trackers that measure motion over time (ground trail distance / height, turn rate,
+// the G glitch mute, the transit): from a recording, the exact time of the frame being tracked (no carrying on
+// between frames, so it never runs backwards), so x0.25 or x5 doesn't bend what they measure.
+const simMs = () => replaying && jpClk.rt != null ? jpClk.rt * 1000 : performance.now();
 // The route comes from the names the game shows: the ids can carry other system names (in 5.0 the Nyx-Stanton
 // gateways are RR_JP_NyxCastra "Stanton Gateway" and RR_JP_StantonMagnus "Nyx Gateway"). The id only if a name is missing.
 const jpName = (s, cut) => String(s || "").replace(cut, "").trim().toUpperCase();
@@ -1750,7 +1758,7 @@ function jpDraw(k) {                           // shuffled advisories: never the
 }
 function jpLog(r, t, txt, cls = "", o = {}) { r.csr.push({ t, txt, cls, ...o }); if (r.csr.length > 40) r.csr.shift(); }
 function trackJP() {                           // every frame, whichever page is showing
-  const now = jpNow(), gm = +V("flight.instruments.g_meter.current") || 0, spd = +V("flight.instruments.speed") || 0;
+  const now = simMs() / 1000, gm = +V("flight.instruments.g_meter.current") || 0, spd = +V("flight.instruments.speed") || 0;
   const qf = +V("flight.instruments.quantum_fuel") || 0, seated = !!g("vehicle.state");
   const h = g("actor.state.location.hierarchy") || [], last = h.length ? h[h.length - 1] : {};
   const id = String(last.id || ""), sys = h.length ? h[0].display_name || "" : "", place = last.display_name || "";
