@@ -84,7 +84,7 @@ except ImportError:                                       # older websockets: we
     SERVES_PAGES = False
 
 VERSION = "0.8.3-test.1"
-APP_NAME = "SC Telemetry Hub"      # the name users see (app title, logbook page); one place, for the rename
+APP_NAME = "pd | Avionics for Star Citizen"   # (was SC Telemetry Hub until 0.9) the name users see (app title, logbook page); one place, for the rename
 HOME_URL = "https://github.com/pinadesignjp/sc-telemetry"
 
 clients = set()
