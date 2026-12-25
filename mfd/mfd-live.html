@@ -556,7 +556,8 @@ function connect() {
     quietLink = m.status === "connected" && m.note === "quiet";   // 5.0: connected, but the game sends nothing
     // a held frame (the player paused, a freeze) is shown, not tracked: nothing moves while time stands still.
     // A jump (the player seeked) starts the ground trail over, so it doesn't join two moments.
-    if (m.jump) { tr.pts = []; tr.edges = []; tr.lastG = null; tr.lastT = 0; }
+    jpTick(m);
+    if (m.jump) { tr.pts = []; tr.edges = []; tr.lastG = null; tr.lastT = 0; jpReset(); }
     if (m.frame && m.hold) { F = m.frame; lastFrame = performance.now(); tr.lastT = performance.now(); }
     else if (m.frame) { F = m.frame; lastFrame = performance.now(); fpsCount++; trackRadar(); trackCallouts(); trackTerrain(); trackTurn(); trackShip(); trackCold(); trackG(); trackRange(); trackBio(); trackQT(); trackJP(); }
   };
@@ -1621,7 +1622,7 @@ function qtLog(ph, now) {
     <div class="ql">${rows.join("")}</div><div class="qnf"><span>NAVAC INTEGRATION</span><span>${QT_FOOT[sq] || "NOMINAL"}</span></div></div>`;
 }
 function qtPage(sid) {
-  if (jpShown(performance.now() / 1000)) return jpPage(sid);          // a jump point transit takes the page over
+  if (jpShown(jpNow())) return jpPage(sid);          // a jump point transit takes the page over
   const now = performance.now() / 1000, ph = qt.phase;
   const lost = qtLost(ph, now);
   const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -1708,6 +1709,20 @@ const JP_NOISE = ["DIMENSIONAL BOUNDARY · FLUX", "FRAME REFERENCE LOST", "CAUSA
   "DEAD RECKONING ENGAGED", "MANIFOLD CURVATURE +{n}", "STAR CATALOG · NO MATCH", "CHRONOMETER SKEW {n} MS", "PATH BRANCH {h} REJECTED",
   "FIELD GEOMETRY UNSTABLE", "BISECTING CORRIDOR {h}", "LOCAL METRIC · NON-EUCLIDEAN", "ECHO RETURN · SELF", "TIDAL SHEAR · {side}"];
 const jp = { run: null, prev: null, plateau: 0, approach: false, bags: {}, eq: { t: 0, lvl: new Array(18).fill(0), pk: new Array(18).fill(0) } };
+// The transit's clock. Live: the page's own time. From a recording (Data Player, replay, DEMO): the recording's
+// time, carried on between frames (max 0.25 s) so the animation stays smooth - so a pause freezes it, a faster
+// speed runs it faster, and the transit time is the real one. jpReset(): a seek (or live <-> recording) starts over.
+const jpClk = { rt: null, at: 0, held: false };
+let replaying = false;                         // frames come from a recording, not the game
+function jpTick(m) {
+  const rec = m.replay != null;
+  if (rec !== replaying) jpReset();
+  replaying = rec;
+  if (rec && m.frame) { jpClk.rt = +m.replay; jpClk.at = performance.now(); jpClk.held = !!m.hold; }
+}
+const jpNow = () => replaying && jpClk.rt != null
+  ? jpClk.rt + (jpClk.held ? 0 : Math.min(.25, (performance.now() - jpClk.at) / 1000)) : performance.now() / 1000;
+function jpReset() { jp.run = null; jp.prev = null; jp.plateau = 0; jp.approach = false; }
 // The route comes from the names the game shows: the ids can carry other system names (in 5.0 the Nyx-Stanton
 // gateways are RR_JP_NyxCastra "Stanton Gateway" and RR_JP_StantonMagnus "Nyx Gateway"). The id only if a name is missing.
 const jpName = (s, cut) => String(s || "").replace(cut, "").trim().toUpperCase();
@@ -1726,7 +1741,8 @@ function jpAll() {
   return all;
 }
 function jpCases(key) { return (jpAll()[key] || []).filter(c => !c.failed).slice(-10); }
-function jpSave(key, c) { const all = jpAll(); (all[key] = all[key] || []).push(c); store.set(JP_CASES, all); }
+function jpSave(key, c) { if (replaying) return;   // a replay / the Data Player isn't a flight: keep NAVAC's cases real
+  const all = jpAll(); (all[key] = all[key] || []).push(c); store.set(JP_CASES, all); }
 function jpDraw(k) {                           // shuffled advisories: never the same order, no immediate repeat
   const b = jp.bags[k] || (jp.bags[k] = { q: [], last: "" });
   if (!b.q.length) { b.q = JP_ADV[k].slice().sort(() => Math.random() - .5); if (b.q[0] === b.last) b.q.push(b.q.shift()); }
@@ -1734,7 +1750,7 @@ function jpDraw(k) {                           // shuffled advisories: never the
 }
 function jpLog(r, t, txt, cls = "", o = {}) { r.csr.push({ t, txt, cls, ...o }); if (r.csr.length > 40) r.csr.shift(); }
 function trackJP() {                           // every frame, whichever page is showing
-  const now = performance.now() / 1000, gm = +V("flight.instruments.g_meter.current") || 0, spd = +V("flight.instruments.speed") || 0;
+  const now = jpNow(), gm = +V("flight.instruments.g_meter.current") || 0, spd = +V("flight.instruments.speed") || 0;
   const qf = +V("flight.instruments.quantum_fuel") || 0, seated = !!g("vehicle.state");
   const h = g("actor.state.location.hierarchy") || [], last = h.length ? h[h.length - 1] : {};
   const id = String(last.id || ""), sys = h.length ? h[0].display_name || "" : "", place = last.display_name || "";
@@ -1813,7 +1829,7 @@ function jpEq(now, ph, gm) {                   // the equaliser: climbs through 
   }
 }
 function jpPage(sid) {
-  const now = performance.now() / 1000, ph = jpPhase(now), r = jp.run && ph !== "APP" ? jp.run : null;
+  const now = jpNow(), ph = jpPhase(now), r = jp.run && ph !== "APP" ? jp.run : null;
   const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   const gm = +V("flight.instruments.g_meter.current") || 0, spd = +V("flight.instruments.speed") || 0, qf = (+V("flight.instruments.quantum_fuel") || 0) * 100;
   const hh = g("actor.state.location.hierarchy") || [], idNow = hh.length ? String(hh[hh.length - 1].id || "") : "";
@@ -1952,7 +1968,7 @@ function updateNav(dens) {
   const thin = navScreens.some(s => sv[s.id].navAuto) ? dens <= NAV_BACK_DENS : dens < NAV_JUMP_DENS;
   const inQuantum = ["TRAVELING", "ALIGNING", "COOLDOWN"].includes(qtState()) || qt.phase === "DROP" || qt.phase === "COOL";
   const aiming = nav && (+V("quantum_travel.calibration_ratio") || 0) > 0;   // target picked and calibrating: about to jump
-  const tNow = performance.now() / 1000, jpOn = jpActive(tNow), jpSb = jpStandby(tNow);
+  const tNow = jpNow(), jpOn = jpActive(tNow), jpSb = jpStandby(tNow);
   const navReady = (nav && thin) || inQuantum || aiming || jpOn || jpSb;
   // a transit starting, or the gateway standby starting, is a new event: it switches even after a manual pick of FLT
   const jpStart = jpOn && !st.jpWas, sbStart = jpSb && !st.sbWas;
