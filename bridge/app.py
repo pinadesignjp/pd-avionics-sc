@@ -39,7 +39,6 @@ APP_NAME = bridge.APP_NAME
 # logs) and the "Start with Windows" entry (winsys.RUN_NAME). Renaming those would lose settings / leave a
 # stale autostart entry behind.
 ICON_FILE = "icon.png"                        # optional window icon next to this file (square PNG, e.g. 256x256)
-MARK_FILE = "pd-mark.png"                     # pinadesign mark beside "by pinadesign" in the header (24x24)
 PLUGIN_ID = "com.pinadesign.sctelemetry"
 LINKS = (("pinadesign.jp", "https://pinadesign.jp"),
          (bridge.HOME_URL.split("://", 1)[-1], bridge.HOME_URL))
@@ -214,16 +213,7 @@ class App:
         head.pack(fill="x", padx=14, pady=(12, 0))
         tk.Label(head, text="pd | AVIONICS", font=self.f_title, fg=TEXT, bg=BG).pack(side="left")
         tk.Label(head, text="for Star Citizen", font=self.f_small, fg=LABEL, bg=BG).pack(side="left", padx=(8, 0), pady=(7, 0))
-        self.mark = None
-        mark = os.path.join(HERE, MARK_FILE)
-        if os.path.isfile(mark):
-            try:
-                self.mark = tk.PhotoImage(file=mark)
-            except tk.TclError:
-                self.mark = None
         tk.Label(head, text="by pinadesign", font=self.f_small, fg=DIM, bg=BG).pack(side="left", padx=(10, 0), pady=(7, 0))
-        if self.mark:
-            tk.Label(head, image=self.mark, bg=BG).pack(side="left", padx=(6, 0), pady=(5, 0))
         tk.Label(head, text=f"v{bridge.VERSION}", font=self.f_small, fg=DIM, bg=BG).pack(side="right", pady=(6, 0))
 
         # status row: Hub / Game / frames

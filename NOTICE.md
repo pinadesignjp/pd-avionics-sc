@@ -28,7 +28,7 @@ These parts are **not** covered by the GPL:
 - **App icon artwork** (assets/, bridge/icon.png, bridge/app.ico) is (c) 2026 pinadesign. It may be
   used unchanged to identify this program; modified versions should use their own icon.
 
-- **The pinadesign "pd" mark** (assets/pd-mark.svg, bridge/pd-mark.png, and the small "pd" icon in the
+- **The pinadesign "pd" mark** (assets/pd-mark.svg and the small "pd" icon in the
   logbook and Data Player pages) is (c) 2026 pinadesign, all rights reserved, and is not licensed. It
   identifies the maker; forks and modified versions must remove it.
 
