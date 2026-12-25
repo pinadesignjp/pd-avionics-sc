@@ -14,6 +14,12 @@ also contains `third-party-licenses.txt` with the full licence texts, collected 
 | websockets | BSD 3-Clause | https://github.com/python-websockets/websockets |
 | PyInstaller bootloader | GPL 2.0 with the PyInstaller bootloader exception (allows distributing the built exe under any licence) | https://pyinstaller.org |
 
+## Font
+
+| Component | Licence | Source |
+|---|---|---|
+| Oxanium (the "pd \| avionics" name in the app header, logbook and Data Player; mfd/fonts/, tools/fonts/, drawn into bridge/wordmark-*.png) | SIL Open Font License 1.1 (text in mfd/fonts/OFL-Oxanium.txt) | https://github.com/sevmeyer/oxanium |
+
 ## Stream Deck plugin
 
 | Component | Licence | Source |

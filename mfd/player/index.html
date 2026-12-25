@@ -81,11 +81,17 @@
   main.folded #fold .side { display: inline; }
   #fold .side { display: none; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } #files { max-height: 260px; } }
+  @font-face { font-family: "Oxanium"; font-weight: 500; font-display: swap;
+               src: url("/mfd/fonts/oxanium-500.woff2") format("woff2"); }   /* SIL OFL, mfd/fonts/OFL-Oxanium.txt */
+  .wm { font-family: "Oxanium", sans-serif; font-weight: 500; font-size: 17px; letter-spacing: 0; color: var(--text); }
+  .wm b { color: var(--cyan); font-weight: 500; }
+  .wm i { font-style: normal; color: #4b5a50; margin: 0 .18em; }
+  .brand .for { margin-left: 8px; }
 </style>
 </head>
 <body>
 <main>
-  <header><div class="brand" id="brand"></div><h1>DATA PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
+  <header><div class="brand" id="brand"><span class="wm"><b>pd</b><i>|</i>avionics</span><span class="for">for Star Citizen</span></div><h1>DATA PLAYER <span>· RECORDINGS</span></h1><span class="status" id="status">connecting…</span></header>
 
   <section>
     <button type="button" id="fold" title="Show / hide the list of recordings" aria-expanded="true">
@@ -288,7 +294,6 @@ document.addEventListener("keydown", e => {
 function brand(app) {
   if (!app || !app.name) return;
   document.title = `Data Player · ${app.name}`;
-  $("brand").textContent = app.name;
   $("appver").textContent = `${app.name} ${app.version}`;
   $("infoTitle").textContent = `${app.name} · Data Player`;
   $("infoVer").textContent = `version ${app.version}`;

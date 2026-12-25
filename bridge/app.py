@@ -39,6 +39,7 @@ APP_NAME = bridge.APP_NAME
 # logs) and the "Start with Windows" entry (winsys.RUN_NAME). Renaming those would lose settings / leave a
 # stale autostart entry behind.
 ICON_FILE = "icon.png"                        # optional window icon next to this file (square PNG, e.g. 256x256)
+WORDMARK_SCALES = (100, 125, 150, 200)        # wordmark-<scale>.png next to this file, made by tools/make_wordmark.py
 PLUGIN_ID = "com.pinadesign.sctelemetry"
 LINKS = (("pinadesign.jp", "https://pinadesign.jp"),
          (bridge.HOME_URL.split("://", 1)[-1], bridge.HOME_URL))
@@ -208,10 +209,30 @@ class App:
             tk.Label(frame, text=title, font=self.f_small, fg=LABEL, bg=BG).pack(anchor="w")
         return frame
 
+    def _wordmark(self):
+        """The header name as a picture (tools/make_wordmark.py: Oxanium, which Tk can't load), picked for the
+        Windows display scaling; None if the files are missing."""
+        try:
+            scale = self.root.winfo_fpixels("1i") / 96 * 100
+        except tk.TclError:
+            scale = 100
+        for s in sorted(WORDMARK_SCALES, key=lambda s: abs(s - scale)):
+            path = os.path.join(HERE, f"wordmark-{s}.png")
+            if os.path.isfile(path):
+                try:
+                    return tk.PhotoImage(file=path)
+                except tk.TclError:
+                    return None
+        return None
+
     def _build(self):
         head = tk.Frame(self.root, bg=BG)
         head.pack(fill="x", padx=14, pady=(12, 0))
-        tk.Label(head, text="pd | AVIONICS", font=self.f_title, fg=TEXT, bg=BG).pack(side="left")
+        self.wordmark = self._wordmark()
+        if self.wordmark:
+            tk.Label(head, image=self.wordmark, bg=BG, bd=0).pack(side="left", pady=(2, 0))
+        else:
+            tk.Label(head, text="pd | avionics", font=self.f_title, fg=TEXT, bg=BG).pack(side="left")
         tk.Label(head, text="for Star Citizen", font=self.f_small, fg=LABEL, bg=BG).pack(side="left", padx=(8, 0), pady=(7, 0))
         tk.Label(head, text="by pinadesign", font=self.f_small, fg=DIM, bg=BG).pack(side="left", padx=(10, 0), pady=(7, 0))
         tk.Label(head, text=f"v{bridge.VERSION}", font=self.f_small, fg=DIM, bg=BG).pack(side="right", pady=(6, 0))
