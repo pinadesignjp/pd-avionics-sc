@@ -1,6 +1,6 @@
 # Testing MFDs with their own screens (WinWing, MOZA and others)
 
-For testers with MFD units that have their own displays (for example WinWing or MOZA F-18-style MFDs). The hub has only been tested with Thrustmaster Cougar MFDs over a separate screen, so everything below is unverified on your hardware. Nothing here presses keys in the game: use DEMO.
+For testers with MFD units that have their own displays (for example WinWing or MOZA F-18-style MFDs). pd | Avionics has been tested with Thrustmaster Cougar MFDs over a separate screen and with WinWing and MOZA MFDs; on other units, everything below is unverified. Nothing here presses keys in the game: use DEMO.
 
 ## Before you start
 - pd | Avionics running, DEMO pressed (made-up flight data, no game needed).

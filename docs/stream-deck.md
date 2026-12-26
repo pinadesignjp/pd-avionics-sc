@@ -1,11 +1,11 @@
 # Stream Deck
 
-The SC Telemetry plugin adds live keys to the Elgato Stream Deck app. Back to the [main README](../README.md).
+The pd Avionics plugin adds live keys to the Elgato Stream Deck app. Back to the [main README](../README.md).
 
 ## Install
 
 In the app's **Stream Deck** row: **Install plugin** (or double-click the `.streamDeckPlugin` file). The
-Stream Deck app asks to install it; you'll find **SC Telemetry** in its action list: **SC Key**, **SC Icon**
+Stream Deck app asks to install it; you'll find **pd Avionics** in its action list: **SC Key**, **SC Icon**
 and **SC Auto Page**. Without the app running, the keys stay dark — one key set to **Shows: Alerts** tells
 you why.
 
@@ -135,7 +135,7 @@ and anything else that needs attention — one message at a time, most important
 
 | Alerts key | Meaning / what to do |
 |---|---|
-| **BRIDGE OFFLINE** | The app isn't running, or is stopped → open SC Telemetry and press START |
+| **BRIDGE OFFLINE** | The app isn't running, or is stopped → open pd Avionics and press START |
 | **UPDATE BRIDGE** | Plugin is newer than the app → use the app and plugin from the same release |
 | **NO GAME** | App running, game not answering → SC not started, or telemetry not switched on ([install step 3](../README.md#3-switch-on-star-citizens-telemetry-once), and restart the launcher) |
 | **SPAWN IN** | Game connected; telemetry only starts once you're spawned |

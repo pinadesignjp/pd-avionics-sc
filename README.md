@@ -2,35 +2,64 @@
 
 *Formerly SC Telemetry Hub.*
 
-<img src="assets/sc-telemetry-hub-icon-1024.png" alt="" width="96" align="right">
+<img src="assets/pd-mark.svg" alt="" width="72" align="right">
 
-A local hub for Star Citizen's live telemetry. It reads what your ship and character are doing and turns it
-into a cockpit around you: **voice callouts** on approach, **MFD screens** for real or home-built MFD panels,
-live **Stream Deck** keys, and **force feedback** for your stick — each one optional, all from one app.
+**Cockpit screens and voice callouts for Star Citizen, driven by the game's own live telemetry.** Real MFDs on
+your desk that follow your ship, a voice that calls your height on the way down, a jump point countdown on the
+quantum page, and a logbook that grades every landing — all from one app on your own PC.
+
+[![Watch the 1:44 overview on YouTube](docs/images/video-thumb.jpg)](https://youtu.be/PD_VIDEO_ID)
+
+<sub>The 1:44 overview: a jump point transit, quantum travel, a hangar landing with radar-height callouts, and
+the logbook.</sub>
+
+## Why
+
+Star Citizen's cockpits already have screens. This moves the information you care about out into *your* cockpit:
+the MFDs beside your stick, the speakers next to you, the stick itself. It's built for immersion, not for an
+edge — it uses only the telemetry the game sends to your own PC, presses keys only when you press a button, and
+sends nothing anywhere.
 
 ![Thrustmaster Cougar MFDs on a 12.5" display, next to a Stream Deck XL, during a landing](docs/images/hero.jpg)
 
-> **Early fan project — free and open source (GPL-3.0-or-later), no warranty.** Expect rough edges; bugs
-> and ideas go to [GitHub Issues](https://github.com/pinadesignjp/pd-avionics-sc/issues) (see
-> [TESTING.md](TESTING.md) for what helps). Not affiliated with Cloud Imperium Games, Elgato, Thrustmaster,
-> MOZA or WinWing.
+**Tested with:** Thrustmaster Cougar MFDs over a 12.5" screen, **WinWing** and **MOZA** MFDs with their own
+screens, and plain spare monitors (mouse or touch). Also a Stream Deck XL and a MOZA AB6 force feedback base.
+
+> **Fan project — free and open source (GPL-3.0-or-later), no warranty.** Bugs and ideas go to
+> [GitHub Issues](https://github.com/pinadesignjp/pd-avionics-sc/issues) (see [TESTING.md](TESTING.md) for what
+> helps). Not affiliated with Cloud Imperium Games, Elgato, Thrustmaster, MOZA or WinWing.
 >
 > **Built with AI assistance.** The code was written with the help of Claude (Anthropic); design, decisions
 > and testing on real hardware (Thrustmaster Cougar MFDs, Stream Deck XL, MOZA AB6, Star Citizen LIVE 4.x and 5.0)
 > are the author's.
 
-A jump point transit on the quantum travel page, Stanton to Pyro:
-
-https://github.com/user-attachments/assets/57f97381-658c-4d04-a91f-2840682ade91
-
 ## What it does
 
 | Module | What you get | You need |
 |---|---|---|
-| **Voice** | Height callouts on approach (500 … 10 m above the gear), **SINK RATE** and **CHECK GEAR** warnings — your own sounds if you like | nothing extra |
-| **[Cockpit MFDs](#cockpit-mfds)** | Square MFD pages (flight, landing, quantum travel, ground under track, systems, IFCS, vitals) on any display, driven by real MFD buttons, a mouse or touch | Chrome or Edge; optionally MFD button units |
+| **[Voice](#voice)** | Height callouts on approach (500 … 10 m above the gear, measured by radar), **SINK RATE** and **CHECK GEAR** warnings — your own sounds if you like | nothing extra |
+| **[Cockpit MFDs](#cockpit-mfds)** | Square MFD pages (flight, landing with a vertical radar view, quantum travel with the jump point countdown, ground under track, systems, IFCS, vitals) on any display, driven by real MFD buttons, a mouse or touch | Chrome or Edge; optionally MFD units |
+| **[Black box and logbook](#black-box-and-logbook)** | Opt-in, local-only flight log: hours per ship, routes, quantum jumps, and every landing graded **S A B C D** with its trace | nothing extra |
+| **Data Player** | Plays your own recordings back on the cockpit windows — scrub, slow down, jump between take-offs, landings and jumps (see [Everyday use](#everyday-use)) | nothing extra |
 | **[Stream Deck](docs/stream-deck.md)** | Keys that show live values (altitude, V/S, gear, fuel, oxygen…) and press game actions; automatic flight / on foot / turret pages. **Frozen** (see [Stream Deck](#stream-deck)) | an Elgato Stream Deck, Stream Deck app 7.1+ |
 | **[Force feedback](#force-feedback)** | Starts and stops a force feedback script for your stick together with the game | a MOZA base and an FFB script (e.g. SC-FFB) |
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/landing-card.png" alt="The MFD's landing card: grade B, 1.8 m/s sink, with the last 15 seconds of the approach"></td>
+<td width="33%"><img src="docs/images/logbook.png" alt="The logbook: totals, ships, flights and the landing trend"></td>
+<td width="33%"><img src="docs/images/data-player.png" alt="The Data Player with a recording's timeline and markers"></td>
+</tr>
+<tr>
+<td><sub>The landing card on the MFD, graded the moment you touch down.</sub></td>
+<td><sub>The logbook: hours, ships, routes and your landing trend.</sub></td>
+<td><sub>The Data Player: your flights, back on the cockpit screens.</sub></td>
+</tr>
+</table>
+
+A jump point transit on the quantum travel page, Stanton to Pyro:
+
+https://github.com/user-attachments/assets/57f97381-658c-4d04-a91f-2840682ade91
 
 ## How it works
 
@@ -102,7 +131,7 @@ Then press **START** and start Star Citizen.
 
 ## Everyday use
 
-1. Open **SC Telemetry** and press **START** — before or after starting Star Citizen, either works: the app
+1. Open **pd Avionics** and press **START** — before or after starting Star Citizen, either works: the app
    waits for the game and connects as soon as you've spawned (and again after a restart).
 2. Play. Leave the app open; minimising it is fine.
 3. When you're done, press **STOP** or just close the app.
@@ -223,9 +252,9 @@ What works where:
 
 - **Thrustmaster Cougar MFDs over a screen** (what this was built on): one window with two MFDs on a wide
   display, e.g. a 1920×720 panel behind both bezels.
-- **MFDs with their own screens** (WinWing, MOZA and similar): one window per MFD display. **Not tested on
-  that hardware yet** — if you have it, please try [docs/testing-mfd-units.md](docs/testing-mfd-units.md)
-  and report back. Units with more than 32 buttons (WinWing MFDs have 50): tick **Read MFD buttons
+- **MFDs with their own screens** (WinWing, MOZA and similar): one window per MFD display. Tested on WinWing
+  and MOZA units; for other makes, [docs/testing-mfd-units.md](docs/testing-mfd-units.md) walks through a check
+  — please report back. Units with more than 32 buttons (WinWing MFDs have 50): tick **Read MFD buttons
   directly** in Setup. Browsers only see a unit's first 32 buttons; with this on, the app reads the units
   itself. Nothing to install or remap.
 - **Any spare monitor**: no MFD hardware needed; click the buttons with the mouse. **Adjust** places the MFDs
@@ -290,7 +319,7 @@ pages on the Stream Deck XL. Setting up keys, your own icons, pages, the Alerts 
   there until you spawn (better menu handling is planned for a later version).
 - Key presses go to Star Citizen only while it's the foreground window.
 - Automatic Stream Deck page switching needs the bundled profile, so for now only on the Stream Deck XL.
-- MFD units with their own screens are untested (see above).
+- MFD units with their own screens other than WinWing and MOZA are untested (see above).
 
 ## Updating
 

@@ -1,10 +1,10 @@
 # Testing and reporting problems
 
-This is an early build: the most useful thing you can do is **play normally** with the deck and MFDs next
+The most useful thing you can do is **play normally** with the deck and MFDs next
 to you and report what was wrong, missing or hard to read.
 
-**Have MFDs with their own screens (WinWing, MOZA or similar)?** They're untested — please go through
-[docs/testing-mfd-units.md](docs/testing-mfd-units.md).
+**Have MFDs with their own screens from another maker?** WinWing and MOZA units are tested; for anything
+else, please go through [docs/testing-mfd-units.md](docs/testing-mfd-units.md).
 
 ## First run checklist
 
