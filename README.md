@@ -8,7 +8,7 @@
 your desk that follow your ship, a voice that calls your height on the way down, a jump point countdown on the
 quantum page, and a logbook that grades every landing — all from one app on your own PC.
 
-[![Watch the 1:44 overview on YouTube](docs/images/video-thumb.jpg)](https://youtu.be/PD_VIDEO_ID)
+[![Watch the 1:44 overview on YouTube](docs/images/video-thumb.jpg)](https://youtu.be/3D-8qFrtCT0)
 
 <sub>The 1:44 overview: a jump point transit, quantum travel, a hangar landing with radar-height callouts, and
 the logbook.</sub>
