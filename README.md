@@ -1,4 +1,6 @@
-# SC Telemetry Hub
+# pd | Avionics for Star Citizen
+
+*Formerly SC Telemetry Hub.*
 
 <img src="assets/sc-telemetry-hub-icon-1024.png" alt="" width="96" align="right">
 
@@ -9,7 +11,7 @@ live **Stream Deck** keys, and **force feedback** for your stick — each one op
 ![Thrustmaster Cougar MFDs on a 12.5" display, next to a Stream Deck XL, during a landing](docs/images/hero.jpg)
 
 > **Early fan project — free and open source (GPL-3.0-or-later), no warranty.** Expect rough edges; bugs
-> and ideas go to [GitHub Issues](https://github.com/pinadesignjp/sc-telemetry/issues) (see
+> and ideas go to [GitHub Issues](https://github.com/pinadesignjp/pd-avionics-sc/issues) (see
 > [TESTING.md](TESTING.md) for what helps). Not affiliated with Cloud Imperium Games, Elgato, Thrustmaster,
 > MOZA or WinWing.
 >
@@ -40,7 +42,7 @@ Star Citizen ──(local telemetry)──▶ hub ──┼─▶ cockpit MFD wi
                                     ◀────── MFD / deck key presses ─┘
 ```
 
-- **The app** (`SC Telemetry.exe`) is the hub: it reads the game's telemetry once, works out height above
+- **The app** (`pd Avionics.exe`) is the hub: it reads the game's telemetry once, works out height above
   the gear, flight mode and warnings, speaks the callouts, serves the MFD pages and the Stream Deck, and
   presses keyboard keys into Star Citizen when you press an MFD or deck button — **only while Star Citizen
   is the window in front**.
@@ -56,14 +58,14 @@ Star Citizen ──(local telemetry)──▶ hub ──┼─▶ cockpit MFD wi
 ## Install
 
 ### 1. Get the package
-Download the latest **SC-Telemetry-….zip** from this repo's **Releases** page and unzip it somewhere
-permanent, e.g. `Documents\SC-Telemetry`. Inside: **`SC Telemetry.exe`**, the Stream Deck plugin and these
+Download the latest **pd-Avionics-….zip** from this repo's **Releases** page and unzip it somewhere
+permanent, e.g. `Documents\pd-Avionics`. Inside: **`pd Avionics.exe`**, the Stream Deck plugin and these
 guides.
 
 ### 2. Open the app
-Double-click **`SC Telemetry.exe`**.
+Double-click **`pd Avionics.exe`**.
 
-![The SC Telemetry Hub app](docs/images/app.png)
+![The pd | Avionics app](docs/images/app.png)
 
 Windows may warn about it because it isn't code-signed ("Windows protected your PC" → **More info → Run
 anyway**). Some antivirus tools also flag freshly built Python programs; it's a false positive, but only run
@@ -292,7 +294,7 @@ pages on the Stream Deck XL. Setting up keys, your own icons, pages, the Alerts 
 
 ## Updating
 
-Download the new release zip, close the app, replace the folder, open the new `SC Telemetry.exe` and press
+Download the new release zip, close the app, replace the folder, open the new `pd Avionics.exe` and press
 **Install plugin** again if you use a Stream Deck. Your settings, sounds, cockpit windows and Stream Deck keys
 stay. **Always use the app and plugin from the same release.**
 
@@ -314,7 +316,7 @@ the **black box** flight log (`blackbox`), only when you turn it on. Recordings 
 character name and aUEC balance. Sharing one in a bug report is up to you. Delete
 the folder to remove everything.
 
-**Support and privacy questions:** [GitHub Issues](https://github.com/pinadesignjp/sc-telemetry/issues).
+**Support and privacy questions:** [GitHub Issues](https://github.com/pinadesignjp/pd-avionics-sc/issues).
 
 ## Credits
 
@@ -326,16 +328,16 @@ the folder to remove everything.
   hub can start for you.
 - Star Citizen is a trademark of Cloud Imperium Games; Stream Deck is a trademark of Elgato; Thrustmaster
   and Cougar are trademarks of Guillemot Corporation; MOZA, WinWing and other hardware names belong to their
-  owners. Game data and names belong to their owners. SC Telemetry Hub is an independent project, not
+  owners. Game data and names belong to their owners. pd | Avionics is an independent project, not
   endorsed or supported by Roberts Space Industries or Cloud Imperium Games. It follows CIG's developer terms
   for tools that connect to the game ([https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/)).
 
 ## Licence
 
-**SC Telemetry Hub by pinadesign** is free software under the **GNU General Public License, version 3 or any
+**pd | Avionics for Star Citizen by pinadesign** is free software under the **GNU General Public License, version 3 or any
 later version** (GPL-3.0-or-later) — see [LICENSE](LICENSE). You may use, share, change and even sell it, as
 long as you pass on the source under the same licence and keep the attribution: the additional terms in
-LICENSE ask modified versions to keep "SC Telemetry Hub by pinadesign" with a link to
+LICENSE ask modified versions to keep "pd | Avionics for Star Citizen by pinadesign" with a link to
 [pinadesign.jp](https://pinadesign.jp) in their Info screen and README, to mark themselves as modified, and
 not to use the pinadesign name.
 
@@ -360,7 +362,7 @@ pinadesign to use it in pinadesign's own products under other terms.
   The plugin is a thin client; key faces and logic live in `bridge\faces.py` and `bridge\deck.py`
   (protocol notes at the top of `deck.py`).
 - **Images** for this README live in `docs/images/` and are copied into the release zip.
-- **Releases:** push a tag `vX.Y.Z` — GitHub Actions builds `SC Telemetry.exe` (and runs its self-test) and
+- **Releases:** push a tag `vX.Y.Z` — GitHub Actions builds `pd Avionics.exe` (and runs its self-test) and
   the plugin on Windows and attaches the release zip to a Release. *Run workflow* on the Actions tab builds
   the same zip without releasing.
 - **Telemetry schema:** not in the repo. `bridge\schema.py` reads it from the running game's

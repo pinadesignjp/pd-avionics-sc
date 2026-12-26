@@ -1,5 +1,5 @@
 {
-	"Name": "SC Telemetry",
+	"Name": "pd Avionics",
 	"Version": "0.7.1.0",
 	"Author": "pinadesign",
 	"Actions": [
@@ -71,7 +71,7 @@
 			"Readonly": false
 		}
 	],
-	"Category": "SC Telemetry",
+	"Category": "pd Avionics",
 	"CategoryIcon": "imgs/plugin/category-icon",
 	"CodePath": "bin/plugin.js",
 	"Description": "Star Citizen telemetry on your Stream Deck, via the SC telemetry bridge.",

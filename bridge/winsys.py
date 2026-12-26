@@ -93,6 +93,26 @@ def set_start_with_windows(on):
     return None
 
 
+def refresh_start_with_windows():
+    """If "Start with Windows" is on but points at another exe (renamed in 0.9: SC Telemetry.exe -> pd Avionics.exe,
+    or the folder moved), point it at this one. The entry's name stays RUN_NAME. Returns True if it was rewritten."""
+    if not IS_WINDOWS or not getattr(sys, "frozen", False):
+        return False
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
+            try:
+                value, _ = winreg.QueryValueEx(k, RUN_NAME)
+            except FileNotFoundError:
+                return False
+            want = launch_command()
+            if value == want:
+                return False
+            winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, want)
+            return True
+    except OSError:
+        return False
+
+
 def recycle(path):
     """Move a file or folder to the Recycle Bin (it can be restored from there). True if it went; False where
     that isn't possible (not Windows, or the shell refused) - the caller decides what to do then."""

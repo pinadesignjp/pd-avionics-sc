@@ -1,4 +1,4 @@
-"""SC telemetry bridge (Stream Deck clients: deck.py + faces.py; MFD pages: raw frames).
+"""pd | Avionics bridge (Stream Deck clients: deck.py + faces.py; MFD pages: raw frames).
 
 Reads Star Citizen's local telemetry stream (gRPC) and hands every frame to the MFD pages
 over a websocket as JSON. Pages send {"press": "<action name>"}; v2 presses the action's
@@ -83,9 +83,9 @@ except ImportError:                                       # older websockets: we
     from websockets import serve
     SERVES_PAGES = False
 
-VERSION = "0.8.3-test.1"
+VERSION = "0.9.0"
 APP_NAME = "pd | Avionics for Star Citizen"   # (was SC Telemetry Hub until 0.9) the name users see (app title, logbook page); one place, for the rename
-HOME_URL = "https://github.com/pinadesignjp/sc-telemetry"
+HOME_URL = "https://github.com/pinadesignjp/pd-avionics-sc"
 
 clients = set()
 panels = set()                     # Stream Deck settings panels (catalog only, no frames)
@@ -126,7 +126,7 @@ direct = {"pads": None, "loop": None, "queued": False}
 def _mfd_dir():
     """The MFD pages and the default callout sounds. From source: the repo's mfd folder next to this one.
     In the release (a one-file exe that unpacks itself to a temporary folder): the mfd folder the release zip
-    puts next to SC Telemetry.exe."""
+    puts next to the app's exe (pd Avionics.exe)."""
     if getattr(sys, "frozen", False):
         return os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "mfd")
     return os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mfd"))
@@ -1461,7 +1461,7 @@ async def status_loop():
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(description=f"SC telemetry bridge {VERSION}")
+    ap = argparse.ArgumentParser(description=f"{APP_NAME} bridge {VERSION}")
     ap.add_argument("--game", default="127.0.0.1:2942")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--schema", default=None)       # a descriptor set file; default: read from StarCitizen.exe
@@ -1508,7 +1508,7 @@ async def run(args):
     """The whole bridge. Returns when cancelled (the app's STOP) or if it can't start."""
     here = os.path.dirname(os.path.abspath(__file__))
     _reset()
-    log(f"SC telemetry bridge {VERSION}")
+    log(f"{APP_NAME} bridge {VERSION}")
     try:
         await _run(args, here)
     finally:

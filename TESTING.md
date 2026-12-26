@@ -8,7 +8,7 @@ to you and report what was wrong, missing or hard to read.
 
 ## First run checklist
 
-1. Open `SC Telemetry.exe`. In Star Citizen: **Options → Comms, FOIP, VR & Head Tracking → Game Telemetry: On**,
+1. Open `pd Avionics.exe`. In Star Citizen: **Options → Comms, FOIP, VR & Head Tracking → Game Telemetry: On**,
    click the passphrase to copy it, then in the app **Settings → Game passphrase → Paste → Save**.
 2. **Install plugin**. On a Stream Deck XL, say **yes** when Stream Deck offers the **SC Telemetry XL** profile.
 3. Put **one key on Shows: Alerts** — it tells you what's going on when other keys are dark.
@@ -43,7 +43,7 @@ under Settings > Recordings first. Old recordings are removed once the folder pa
 
 ## Reporting
 
-Open a [GitHub Issue](https://github.com/pinadesignjp/sc-telemetry/issues) with:
+Open a [GitHub Issue](https://github.com/pinadesignjp/pd-avionics-sc/issues) with:
 
 - **Versions:** the app shows its version top right; plugin version is in Stream Deck app → Preferences → Plugins.
 - **Cockpit windows:** `%APPDATA%\SC Telemetry\cockpit-layout.json` if the problem is about the MFD screens.

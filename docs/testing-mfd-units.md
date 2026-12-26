@@ -3,7 +3,7 @@
 For testers with MFD units that have their own displays (for example WinWing or MOZA F-18-style MFDs). The hub has only been tested with Thrustmaster Cougar MFDs over a separate screen, so everything below is unverified on your hardware. Nothing here presses keys in the game: use DEMO.
 
 ## Before you start
-- SC Telemetry Hub running, DEMO pressed (made-up flight data, no game needed).
+- pd | Avionics running, DEMO pressed (made-up flight data, no game needed).
 - Each MFD's screen set up as a normal Windows display (Windows Settings → System → Display shows it).
 - Chrome or Edge installed.
 - **Units with more than 32 buttons (WinWing MFDs: 50):** Cockpit windows → **Setup** → tick **Read MFD buttons directly**. The browser only sees the first 32 buttons of a unit; with this on, the app reads the units itself. Nothing to install or remap. Check the app's log after DEMO: one line per unit, `direct MFD buttons: <name> (Vendor: xxxx Product: xxxx), 50 buttons (slot 100)`.

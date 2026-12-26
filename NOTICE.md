@@ -2,7 +2,8 @@
 
 The code in this repository is licensed under the **GNU General Public License, version 3 or (at your
 option) any later version** (GPL-3.0-or-later), with additional terms under section 7 — keep the
-"SC Telemetry Hub by pinadesign" attribution, mark modified versions, no rights to the pinadesign name.
+"pd | Avionics for Star Citizen by pinadesign" attribution (releases up to 0.8.x: "SC Telemetry Hub by
+pinadesign"), mark modified versions, no rights to the pinadesign name.
 The licence text and the additional terms are in [LICENSE](LICENSE).
 
 Releases up to and including v0.6.0 were published under the MIT License and stay available under it.

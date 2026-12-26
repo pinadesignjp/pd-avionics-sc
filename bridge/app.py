@@ -1,4 +1,4 @@
-"""SC Telemetry Hub - the desktop app.
+"""pd | Avionics for Star Citizen (formerly SC Telemetry Hub) - the desktop app.
 
 One window instead of the .bat files: START / STOP / RECORD / DEMO, status lights, the modules (Stream
 Deck, cockpit panel), the last few log lines and Settings. The bridge runs inside the app (see hub.py); the
@@ -195,6 +195,8 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self.quit)
         self._build()
         self._log_line(f"{APP_NAME} {bridge.VERSION} - data folder {self.store.dir}")
+        if winsys.refresh_start_with_windows():
+            self._log_line("Start with Windows now points at this app (it had the old name or folder)")
         if minimized:
             root.iconify()
         if self.store.settings.get("autostart_bridge"):
@@ -1841,7 +1843,7 @@ class Info:
         notes = ("Built with AI assistance. The code was written with the help of Claude (Anthropic); design, "
                  "decisions and testing on real hardware are the author's.\n\n"
                  "Free software under the GNU GPL, version 3 or later, with additional terms (keep the "
-                 "attribution \"SC Telemetry Hub by pinadesign\" and the link to pinadesign.jp) - see LICENSE, "
+                 "attribution \"pd | Avionics for Star Citizen by pinadesign\" and the link to pinadesign.jp) - see LICENSE, "
                  "NOTICE.md and THIRD_PARTY_NOTICES.md next to the app. No warranty.\n\n"
                  "Not affiliated with Cloud Imperium Games or Elgato. Star Citizen is a trademark of "
                  "Cloud Imperium Games; Stream Deck is a trademark of Elgato.\n\n"

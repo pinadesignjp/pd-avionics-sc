@@ -3,7 +3,7 @@
 The release builds bundle software by other people. Each part keeps its own licence. The release zip
 also contains `third-party-licenses.txt` with the full licence texts, collected when the release is built.
 
-## SC Telemetry.exe (the app and bridge)
+## pd Avionics.exe (the app and bridge)
 
 | Component | Licence | Source |
 |---|---|---|
