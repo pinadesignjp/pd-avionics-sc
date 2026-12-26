@@ -86,6 +86,23 @@ The timers run in the app, so every deck and screen shows the same time:
 
 A new key comes with *Landing gear* as its Tap action — **change Tap before you press it**, or it will move the gear.
 
+## Quantum travel
+
+Five things to pick under **Quantum** in the **Shows** list:
+
+- **QT status** — one key for the whole jump. It shows what matters at that moment: spool %, READY, calibration %,
+  ALIGN, then the countdown under the destination's name, ARRIVED, and the recharge after it. A jump that ends early
+  shows ABORT for a few seconds (the game doesn't say why, and it may have been you).
+- **QT time to arrival** — the countdown on its own; amber for the last 5 seconds of a longer jump.
+- **QT destination** — the name over two or three lines; after the jump, where you arrived. The game only names the
+  destination once the ship aligns, so the key can't show it while you're still calibrating.
+- **QT distance left** — in the game's units (km, Mm, Gm).
+- **QT spool + calibration** — both bars on one key.
+
+Outside a jump the last four show "— —" when they have nothing to say. Set **Tap** to nothing for a display-only key, or
+to *Custom keys…* with your own quantum bind. Jump point (gateway) transits aren't covered: the game doesn't report
+them as quantum travel.
+
 ## Your own icons: SC Icon
 
 Drag **SC Icon** onto a key to show **your own two images** instead of a drawn face — e.g. a gear-up and a

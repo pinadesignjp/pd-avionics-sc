@@ -9,7 +9,9 @@ does something. White = plain value, green = on/active, amber = caution/in progr
 dim grey = off. Full-bleed yellow/red with black text = "look at me" (waiting / warning).
 """
 import math
+from itertools import combinations
 
+from quantum import Quantum, fmt_dist
 from timers import COUNTDOWN_MIN, style_target
 from timers import fmt as fmt_time
 
@@ -116,9 +118,12 @@ class Context:
         self.radar_t = 0.0
         self.now = 0.0
         self.timers = lambda: {}    # set by the bridge: timers.Timers.state()
+        self.qt = Quantum()
 
-    def observe(self, frame, now):
+    def observe(self, frame, now, clock=None):
+        """clock: the recording's time when the frames come from one (jump timing follows it, whatever the speed)."""
         self.now = now
+        self.qt.update(frame, now if clock is None else clock)
         ins = _get(frame, "vehicle", "state", "flight", "instruments") or {}
         r, a = ins.get("radar_altitude"), ins.get("altitude")
         good = r is not None and r < NO_READING
@@ -518,6 +523,87 @@ def _timer(key):
     return f
 
 
+# ---- quantum travel (quantum.py) ----
+def _in_ship(f):
+    return lambda frame, cx: f(cx.qt) if _vehicle(frame) else None
+
+
+def _nothing(text="— —"):
+    return Reading(text=text, tone="nodata")
+
+
+def _cut(s, n):
+    return s if len(s) <= n else s[:n - 1].rstrip() + "…"
+
+
+def _countdown(q):
+    """Time left in the jump; rounded up, so it reaches 0:00 on arrival and not a second before."""
+    r = Reading(text=fmt_time(math.ceil(q.eta)), tone="caution" if q.nearly else "good", frac=q.progress)
+    r.size = _fit(r.text, TIMER_SIZES)
+    return r
+
+
+def f_qt_status(q):
+    """One key for the whole jump: what matters right now, under a label that says what it is."""
+    pct = lambda x: f"{max(0.0, min(1.0, x)) * 100:.0f}"
+    if q.phase == "SPOOL":
+        return Reading(text=pct(q.spool), unit="%", tone="caution", frac=q.spool, label="SPOOLING")
+    if q.phase == "READY":
+        return Reading(text="READY", tone="good", label="QT DRIVE")
+    if q.phase == "CALIB":
+        done = q.calib >= 0.999
+        return Reading(text=pct(q.calib), unit="%", tone="good" if done else "normal", frac=q.calib,
+                       label="CALIBRATED" if done else "CALIBRATE")
+    if q.phase == "ALIGN":
+        return Reading(text="ALIGN", tone="good", blink=True, label=_cut(q.dest.upper(), 16) or "QT DRIVE")
+    if q.phase == "TRAVEL":
+        r = _countdown(q) if q.eta is not None else Reading(text="— —", tone="good", frac=0.0)
+        r.label = _cut(q.dest.upper(), 16) or "IN QUANTUM"
+        return r
+    if q.phase == "DROP":
+        return Reading(text="ARRIVED", tone="good", label=_cut(q.dest.upper(), 16) or "QT DROP")
+    if q.phase == "COOL":
+        return Reading(text=pct(q.spool), unit="%", tone="caution", frac=q.spool, label="COOLDOWN")
+    if q.phase == "LOST":
+        return Reading(text="ABORT", tone="caution", label="QT DRIVE")
+    return Reading(text="OFF", tone="off", label="QT DRIVE") if q.phase == "OFF" else _nothing()
+
+
+def f_qt_time(q):
+    return _countdown(q) if q.phase == "TRAVEL" and q.eta is not None else _nothing()
+
+
+def f_qt_dist(q):
+    if q.phase != "TRAVEL" or q.dist is None:
+        return _nothing()
+    text, unit = fmt_dist(q.dist)
+    return Reading(text=text, unit=unit, frac=q.progress)
+
+
+def f_qt_dest(q):
+    """The game names the destination once the ship aligns, not while it's still calibrating."""
+    if q.phase in ("DROP", "COOL") and q.dest:
+        return Reading(text=q.dest, label="ARRIVED" if q.phase == "DROP" else "LAST JUMP", tone="good" if q.phase == "DROP" else "normal")
+    if q.phase == "LOST" and q.dest:
+        return Reading(text=q.dest, label="STOPPED AT", tone="caution")
+    if q.dest:
+        return Reading(text=q.dest, tone="good" if q.phase == "TRAVEL" else "normal")
+    return Reading(text="Short jump") if q.phase == "TRAVEL" else _nothing()
+
+
+def f_qt_drive(q):
+    if q.phase == "NONE":
+        return _nothing()
+    if q.phase == "OFF":
+        rows = (("SPOOL", 0.0, "off"), ("CALIB", 0.0, "off"))
+    else:
+        full = q.phase in ("ALIGN", "TRAVEL")
+        spool, calib = (1.0, 1.0) if full else (q.spool, q.calib)
+        rows = (("SPOOL", spool, "good" if spool >= 0.999 else "caution"),
+                ("CALIB", calib, "good" if calib >= 0.999 else "normal" if calib > 0 else "off"))
+    return Reading(pair=tuple((w, f"{min(1.0, x) * 100:.0f}", tone, x) for w, x, tone in rows))
+
+
 def f_on_foot(frame, cx):
     loc = (_get(frame, "actor", "state", "locomotion") or "").replace("ACTOR_LOCOMOTION_STATE_", "")
     if not loc:
@@ -647,6 +733,41 @@ def st_arrow(r, label, hint, now):
     return _svg(shape + _hint(hint))
 
 
+def st_qt(r, label, hint, now):
+    """Number + bar while something is counting, a word otherwise."""
+    return (st_status if r.frac is None else st_bar)(r, label, hint, now)
+
+
+def _wrap(name, lines=3):
+    """Split a name at its spaces so that the longest line is as short as it gets, with as few lines as do the job."""
+    words = name.split()
+    best = [name]
+    for n in range(2, min(lines, len(words)) + 1):
+        for c in combinations(range(1, len(words)), n - 1):
+            edge = [0, *c, len(words)]
+            split = [" ".join(words[a:b]) for a, b in zip(edge, edge[1:])]
+            if max(map(len, split)) < max(map(len, best)) - (1 if len(split) > len(best) else 0):
+                best = split
+    return best
+
+
+def st_place(r, label, hint, now):
+    """A place name over up to three lines, as large as the longest line allows."""
+    if r.tone == "nodata":
+        return st_value(r, label, hint, now)
+    color = COLORS.get(r.tone, WHITE)
+    lines = _wrap(r.text)
+    longest = max(map(len, lines))
+    size = next((s for n, s in ((4, 38), (6, 32), (8, 27), (10, 22), (12, 19), (14, 16)) if longest <= n), 15)
+    size = min(size, 23) if len(lines) == 3 else size
+    step = size * 1.12
+    y = 82 + size * 0.35 - step * (len(lines) - 1) / 2
+    body = _label(r.label or label)
+    for i, line in enumerate(lines):
+        body += _t(72, round(y + i * step, 1), _cut(line, 16), size, color, 700)
+    return _svg(body + _hint(hint))
+
+
 def st_gear(r, label, hint, now):
     fill = bool(r.on)
     color = COLORS.get(r.tone, WHITE)
@@ -683,6 +804,8 @@ STYLES = {
     "stacked": ("Two values, stacked", st_stacked),
     "arrow": ("Arrow only", st_arrow),
     "gear": ("Gear lights", st_gear),
+    "qt": ("Follows the jump", st_qt),
+    "place": ("Place name", st_place),
     "up": ("Count up", st_value),
     **{f"down{m}": (f"Count down from {m} min", _st_down(style_target(f"down{m}"))) for m in COUNTDOWN_MIN},
 }
@@ -744,6 +867,11 @@ FIELDS = {
     "pressure":     ("Environment", "PRESSURE", f_pressure,          ["value", "bar"]),
     "gravity":      ("Environment", "GRAVITY", f_gravity,            ["value"]),
     "breathable":   ("Environment", "AIR",  f_breathable,            ["twostate", "annunciator", "status"]),
+    "qt_status":    ("Quantum", "QT",       _in_ship(f_qt_status),   ["qt"]),
+    "qt_time":      ("Quantum", "ARRIVAL",  _in_ship(f_qt_time),     ["value", "bar"]),
+    "qt_dest":      ("Quantum", "DEST",     _in_ship(f_qt_dest),     ["place"]),
+    "qt_dist":      ("Quantum", "DISTANCE", _in_ship(f_qt_dist),     ["value", "bar"]),
+    "qt_drive":     ("Quantum", "QT DRIVE", _in_ship(f_qt_drive),    ["stacked"]),
     "light_amp":    ("Turret", "LIGHT AMP", f_light_amp,             TOG),
     "stopwatch":    ("Timers", "STOPWATCH", _timer("stopwatch"),     COUNT),
     "stopwatch2":   ("Timers", "STOPWATCH 2", _timer("stopwatch2"),  COUNT),
@@ -768,6 +896,8 @@ FIELD_NAMES = {
     "heart": "Heart rate", "locomotion": "Seated / on foot / EVA", "body_temp": "Body temperature",
     "out_temp": "Outside temperature", "pressure": "Pressure", "gravity": "Gravity (ZERO G)",
     "breathable": "Breathable air", "light_amp": "Light amplification",
+    "qt_status": "QT status (spool, calibration, countdown...)", "qt_time": "QT time to arrival", "qt_dest": "QT destination",
+    "qt_dist": "QT distance left", "qt_drive": "QT spool + calibration",
     "stopwatch": "Stopwatch 1", "stopwatch2": "Stopwatch 2", "stopwatch3": "Stopwatch 3",
     "flight_time": "Flight time (take-off to landing)",
 }
