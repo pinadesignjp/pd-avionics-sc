@@ -18,9 +18,11 @@ These parts are **not** covered by the GPL:
 
 - **Images in docs/images/:**
   - the screenshots (app.png, key-settings.png, alert-bridge-offline.png, cockpit-windows.png,
-    adjust-mode.png, sounds.png, settings.png, mfd-jump-point.gif, mfd-pilot-tools.png) are licensed under Creative Commons Attribution 4.0
+    adjust-mode.png, sounds.png, settings.png, mfd-jump-point.gif, mfd-pilot-tools.png,
+    landing-card.png, logbook.png, data-player.png) are licensed under Creative Commons Attribution 4.0
     (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), credit "pinadesign";
-  - the photos (deck.jpg, hero.jpg, mfd-pair-approach.jpg, mfd-atmo.jpg, mfd-gnd.jpg, deck-xl.jpg) are
+  - the photos (deck.jpg, hero.jpg, mfd-pair-approach.jpg, mfd-atmo.jpg, mfd-gnd.jpg, deck-xl.jpg,
+    video-thumb.jpg) are
     (c) 2026 pinadesign, all rights reserved. They show the author's own designs: the PD Link Stream Deck
     holder and encoder unit, and the 3D-printed cover that mounts the Thrustmaster Cougar MFDs on a
     12.5" display. The Cougar MFDs, the Stream Deck, the display and any other commercial hardware shown

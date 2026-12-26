@@ -972,8 +972,9 @@ class SoundsDialog:
         for i, slot in enumerate(callouts.SLOTS):
             path, src = sounds.resolve(slot, self.folders)
             secs = audio.wav_seconds(path) if path else None
-            where = "missing" if path is None else "yours" if src == 0 else "default"
-            colour = RED if path is None else GREEN if src == 0 else LABEL
+            optional = slot in sounds.OPTIONAL      # no default ships for these: silent until you add one
+            where = ("none - optional" if optional else "missing") if path is None else "yours" if src == 0 else "default"
+            colour = (DIM if optional else RED) if path is None else GREEN if src == 0 else LABEL
             tk.Label(self.rows, text=sounds.label(slot), font=self.app.f, fg=TEXT, bg=BG, anchor="w", width=12
                      ).grid(row=i, column=0, sticky="w", pady=1)
             tk.Label(self.rows, text=where + (f"  {secs:.2f} s" if secs else ""), font=fs, fg=colour, bg=BG,

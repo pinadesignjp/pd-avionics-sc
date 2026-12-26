@@ -25,6 +25,10 @@ LABELS = {"sink-rate": "Sink rate", "check-gear": "Check gear", callouts.CALLOUT
           callouts.TIMER_DONE: "Timer at zero"}
 
 
+# Slots with no default sound: they stay silent until you pick one (Replace...).
+OPTIONAL = {callouts.TIMER_DONE}
+
+
 def label(slot):
     return LABELS.get(slot) or (f"{slot} m" if slot.isdigit() else slot)
 
