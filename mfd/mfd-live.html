@@ -267,36 +267,34 @@
     background: repeating-linear-gradient(135deg, #5a3a12 0 6px, #000 6px 12px); border-top: 2px solid var(--minor); }
   .atape .cur { position: absolute; left: 2px; right: 2px; top: 50%; transform: translateY(-50%); background: #000;
     border: 1.5px solid var(--fg); font-size: 19px; text-align: center; padding: 2px 0; z-index: 2; color: var(--val); }
-  .awrap { position: relative; } .awrap .atape { position: absolute; inset: 0 0 46px 0; }
+  .awrap { position: relative; } .awrap .atape { position: absolute; inset: 0; }   /* as tall as the V/S tape; the GND box sits inside it */
   .osb.sel small { color: #062833; }
-  .gclr { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; text-align: center; font-size: 12px; color: var(--dim);
-    border: 1px solid var(--faint); }
+  .gclr { position: absolute; left: 2px; right: 2px; bottom: 2px; height: 40px; text-align: center; font-size: 12px; color: var(--dim);
+    border: 1px solid var(--dim); background: #000; z-index: 2; }
   .gclr b { display: block; font-size: 18px; font-weight: normal; color: var(--val); }
   .gclr.warn b { color: var(--minor); }
   .ttl { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--dim); }
   /* heading strip */
-  .hdg { position: relative; height: 34px; border: 1px solid var(--dim); overflow: hidden; }
+  .hdg { position: relative; height: 40px; }
+  .hdg .strip { position: absolute; inset: 0; border: 1px solid var(--dim); overflow: hidden; }
   .hdg .tk { position: absolute; bottom: 0; height: 7px; border-left: 1px solid var(--dim); }
   .hdg .tk.l { height: 12px; }
-  .hdg .tl { position: absolute; top: 2px; font-size: 12px; color: var(--dim); transform: translateX(-50%); }
-  .hdg .cur { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #000; border: 1.5px solid var(--fg);
-    font-size: 16px; padding: 0 6px; z-index: 2; color: var(--val); }
-  /* FPA ladder */
-  .fpa { position: relative; height: 150px; border: 1px solid var(--faint); overflow: hidden; }
-  .fpa .ln { position: absolute; left: 30%; right: 30%; border-top: 1px dashed var(--faint); }
-  .fpa .ln.z { left: 6%; right: 6%; border-top: 1px solid var(--dim); }
-  .fpa .ln span { position: absolute; right: -28px; top: -9px; font-size: 11px; color: var(--dim); }
-  .fpa .fpm { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--ok); border-radius: 50%;
-    transition: transform .12s linear; }
-  .fpa .fpm::before, .fpa .fpm::after { content: ""; position: absolute; top: 8px; width: 16px; border-top: 2px solid var(--ok); }
-  .fpa .fpm::before { right: 20px; } .fpa .fpm::after { left: 20px; }
-  .fpa .lab { position: absolute; left: 6px; top: 4px; font-size: 12px; color: var(--dim); }
-  .fpa .trn { position: absolute; left: 6px; bottom: 4px; font-size: 12px; color: var(--dim); }
+  .hdg .tl { position: absolute; top: 5px; font-size: 13px; color: var(--dim); transform: translateX(-50%); }
+  .hdg .cur { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); background: #000; border: 1.5px solid var(--fg);
+    font-size: 28px; line-height: 34px; padding: 0 9px; color: var(--val); font-variant-numeric: tabular-nums; }
+  .hdg .cur::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid var(--fg); }
+  /* flight path ladder */
+  .fpa { position: relative; flex: 1; min-height: 0; border: 1px solid var(--faint); overflow: hidden; }
+  .fpa svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .fpa svg text { font-size: 13px; fill: var(--dim); dominant-baseline: central; }
+  .fpa .lab, .fpa .trn, .fpa .val { position: absolute; font-size: 13px; color: var(--dim); background: #000; padding: 1px 4px; }
+  .fpa .lab { left: 2px; top: 2px; }
+  .fpa .val { right: 2px; top: 2px; font-size: 17px; color: var(--val); }
+  .fpa .trn { left: 2px; bottom: 2px; }
   .fpa .trn b { font-weight: normal; color: var(--val); }
   .fpa .trn b.std { color: var(--ok); }
-  .fpw { position: absolute; left: 50%; width: 0; height: 0; }
-  .fpw .sr { position: absolute; width: 10px; border-top: 2px solid var(--dim); }
-  .fpa .val { position: absolute; right: 6px; top: 4px; font-size: 15px; color: var(--val); }
+  .fgrid .ctr { gap: 12px; }
+  .fgrid .vsi .val { left: 2px; right: 2px; font-size: 19px; padding: 2px 0; background: #000; border: 1.5px solid var(--fg); text-shadow: none; }
   /* space */
   .cpl { text-align: center; font-size: 26px; padding: 6px; border: 1px solid var(--faint); letter-spacing: .1em; color: var(--val); }
   .cpl.dec { color: var(--minor); border-color: var(--minor); }
@@ -1028,7 +1026,7 @@ const BODY = {
       ${altTape(alt, ra)}
       <div class="ctr">${hdgStrip(hdg)}${fpaLadder(fpa)}
         <div class="big2">${Math.round(spd)}<small>m/s</small></div>
-        ${gMeter()}${boostMeter()}${chips()}</div>
+        ${chips()}${gMeter()}${boostMeter()}</div>
       ${vsTape(vs, 200)}
     </div>`;
   },
@@ -1250,23 +1248,36 @@ function hdgStrip(hdg) {
     h += `<div class="tk ${big ? "l" : ""}" style="left:${x}%"></div>`;
     if (a % 30 === 0) h += `<div class="tl" style="left:${x}%">${card[a] || String(a / 10).padStart(2, "0")}</div>`;
   }
-  return `<div class="hdg">${h}<div class="cur">${String(Math.round(hdg) % 360).padStart(3, "0")}</div></div>`;
+  return `<div class="hdg"><div class="strip">${h}</div><div class="cur">${String(Math.round(hdg) % 360).padStart(3, "0")}</div></div>`;
 }
+// The ladder moves, the marker stays: the line behind the marker is the flight path angle - where the ship is GOING, from V/S
+// and speed. Not where the nose points: the game sends no pitch or roll. Below the horizon: tinted, dashed lines.
+// Eased, because at walking pace the angle swings wildly; under 5 m/s there is none, and the ladder goes back to level.
+const FPA_PX = 5.5, FPA_EASE_S = 0.2;           // px per degree
+const fp = { v: 0, t: 0 };
 function fpaLadder(fpa) {
-  const R = 30, y = d => 50 - (d / R) * 50;
-  const lines = [-20, -10, -5, 5, 10, 20].map(d => `<div class="ln" style="top:${y(d)}%"><span>${d}</span></div>`).join("");
+  const now = performance.now() / 1000, dt = Math.min(1, now - fp.t);
+  fp.t = now; fp.v += ((fpa == null ? 0 : fpa) - fp.v) * (1 - Math.exp(-dt / FPA_EASE_S));
+  const W = 140, H = 200, y = d => ((fp.v - d) * FPA_PX).toFixed(1);       // the marker is at 0,0
+  let l = `<rect x="${-W}" y="${y(0)}" width="${2 * W}" height="${90 * FPA_PX + H}" fill="#1c1409"/>`;
+  for (let d = Math.max(-90, Math.ceil((fp.v - 40) / 5) * 5); d <= Math.min(90, fp.v + 40); d += 5) {
+    if (!d) { l += `<line x1="${-W}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--fg)" stroke-width="1.5"/>`; continue; }
+    const big = d % 10 === 0, x = big ? 62 : 30, c = big ? "var(--dim)" : "var(--faint)", hook = d > 0 ? 6 : -6;
+    l += `<g transform="translate(0 ${y(d)})" stroke="${c}" stroke-width="1.5" fill="none"${d < 0 ? ' stroke-dasharray="6 4"' : ""}>
+      <path d="M${-x} ${big ? hook : 0}V0H-22M22 0H${x}V${big ? hook : 0}"/></g>`
+      + (big && Math.abs(y(d)) < 86 ? `<text x="${-x - 7}" y="${y(d)}" text-anchor="end">${Math.abs(d)}</text><text x="${x + 7}" y="${y(d)}">${Math.abs(d)}</text>` : "");
+  }
   // wings tilt with turn rate like a turn coordinator: tick marks = standard-rate turn (STD_RATE deg/s)
   const tilt = turn.valid ? Math.max(-2 * STD_TILT, Math.min(2 * STD_TILT, (turn.rate / STD_RATE) * STD_TILT)) : 0;
-  const tip = 30, sy = Math.round(tip * Math.sin(STD_TILT * Math.PI / 180));
-  const ticks = `<div class="sr" style="left:${-tip - 6}px;top:${sy}px;transform:rotate(${-STD_TILT}deg)"></div>
-    <div class="sr" style="left:${tip - 4}px;top:${sy}px;transform:rotate(${STD_TILT}deg)"></div>
-    <div class="sr" style="left:${-tip - 6}px;top:0;opacity:.5"></div><div class="sr" style="left:${tip - 4}px;top:0;opacity:.5"></div>`;
-  const mk = fpa == null ? "" : `<div class="fpw" style="top:${Math.max(6, Math.min(94, y(fpa)))}%">${ticks}
-    <div class="fpm" style="transform:rotate(${tilt.toFixed(1)}deg)"></div></div>`;
+  const tick = a => `<path d="M-46 0h-9M46 0h9" transform="rotate(${a})" stroke="var(--dim)" stroke-width="2"/>`;
+  const mk = `${tick(0)}<path d="M-46 0h-9" transform="rotate(${-STD_TILT})" stroke="var(--dim)" stroke-width="2"/>
+    <path d="M46 0h9" transform="rotate(${STD_TILT})" stroke="var(--dim)" stroke-width="2"/>
+    <g transform="rotate(${tilt.toFixed(1)})" fill="none" stroke-linecap="round"><path d="M-12 0H-38M12 0H38M0 -12V-21" stroke="#000" stroke-width="7"/><circle r="12" stroke="#000" stroke-width="7"/>
+      <path d="M-12 0H-38M12 0H38M0 -12V-21" stroke="var(--ok)" stroke-width="3"/><circle r="12" stroke="var(--ok)" stroke-width="3"/></g>`;
   const r = turn.rate, std = turn.valid && Math.abs(r) >= STD_RATE * 0.9;
   const trn = turn.valid && Math.abs(r) >= 0.3 ? `<b class="${std ? "std" : ""}">${Math.abs(r).toFixed(1)}°/s ${r > 0 ? "R" : "L"}</b>` : "—";
-  return `<div class="fpa"><div class="lab">FPA</div><div class="val">${fpa == null ? "—" : (fpa > 0 ? "+" : "") + fpa.toFixed(1) + "°"}</div>
-    <div class="ln z" style="top:50%"></div>${lines}${mk}<div class="trn">TURN ${trn}</div></div>`;
+  return `<div class="fpa"><svg viewBox="${-W} -110 ${2 * W} 220" preserveAspectRatio="xMidYMid slice"><g${fpa == null ? ' opacity=".45"' : ""}>${l}</g>${fpa == null ? "" : mk}</svg>
+    <div class="lab">FPA</div><div class="val">${fpa == null ? "—" : (fpa > 0 ? "+" : "") + fpa.toFixed(1) + "°"}</div><div class="trn">TURN ${trn}</div></div>`;
 }
 // Peak G in this ship. The game's g_meter.max is a peak since the ship spawned, and it keeps glitches (a jump point or
 // a QT exit can read 204 G, and the max then says 407.9 for the rest of the session). Same rules as the black box:
