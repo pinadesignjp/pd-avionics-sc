@@ -41,7 +41,7 @@ screens, and plain spare monitors (mouse or touch). Also a Stream Deck XL and a 
 | **[Cockpit MFDs](#cockpit-mfds)** | Square MFD pages (flight, landing with a vertical radar view, quantum travel with the jump point countdown, ground under track, systems, IFCS, vitals) on any display, driven by real MFD buttons, a mouse or touch | Chrome or Edge; optionally MFD units |
 | **[Black box and logbook](#black-box-and-logbook)** | Opt-in, local-only flight log: hours per ship, routes, quantum jumps, and every landing graded **S A B C D** with its trace | nothing extra |
 | **Data Player** | Plays your own recordings back on the cockpit windows — scrub, slow down, jump between take-offs, landings and jumps (see [Everyday use](#everyday-use)) | nothing extra |
-| **[Stream Deck](docs/stream-deck.md)** | Keys that show live values (altitude, V/S, gear, fuel, oxygen…) and press game actions; automatic flight / on foot / turret pages. **Frozen** (see [Stream Deck](#stream-deck)) | an Elgato Stream Deck, Stream Deck app 7.1+ |
+| **[Stream Deck](docs/stream-deck.md)** | Keys that show live values (altitude, V/S, gear, fuel, oxygen, quantum travel…) and press game actions; automatic flight / on foot / turret pages | an Elgato Stream Deck, Stream Deck app 7.1+ |
 | **[Force feedback](#force-feedback)** | Starts and stops a force feedback script for your stick together with the game | a MOZA base and an FFB script (e.g. SC-FFB) |
 
 <table>
@@ -173,7 +173,7 @@ the gear up). It speaks once for every module, so two MFD windows never echo eac
 Square MFD pages for real MFD hardware or any spare display. Each MFD screen has a page set:
 
 - **Flight:** **FLT** switches by itself between **LAND** (height above the gear, speed, vertical
-  speed, a half compass with the speed over the ground, the SINK RATE / CHECK GEAR warnings), **ATMO** (altitude tape with ground clearance, flight path angle and
+  speed with a ▲ / ▼ between them that turns amber, then red when you come down too fast near the ground, a half compass with the speed over the ground, the SINK RATE / CHECK GEAR warnings), **ATMO** (altitude tape with ground clearance, flight path angle and
   turn rate, speed, G load, boost) and **SPACE** — or pin one with the bottom-row buttons. **IFCS** shows and
   toggles the flight assists. Each FLT key has a lamp: the ship on the left (gear, VTOL, doors, lights), how the
   computer flies it on the right. An assist that's normally on turns amber when it's off, the gear when it's down,
@@ -198,7 +198,7 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
   has no button and never pops up. SUIT starts off. Each screen keeps its own choice.
 - **Pilot tools:** the bottom-right button of every systems page, **TOOLS**, opens a timer panel over the
   page: your **flight time** (starts on take-off, stops on landing) and a **stopwatch or countdown** — START /
-  STOP, RESET, UP/DN, and TMR + / − for the countdown time (1 to 60 minutes). The countdown drains a bar, turns
+  STOP, RESET, UP / DOWN, and TMR + / − for the countdown time (1 to 60 minutes). The countdown drains a bar, turns
   amber for its last 10 seconds and red once it's past zero; the **Timer at zero** sound (Sounds list) plays at
   zero once you give it a WAV. Closed, the TOOLS button shows the running time. Same timer as the Stream Deck's
   first stopwatch key.
@@ -221,7 +221,7 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
 </p>
 
 <img src="docs/images/mfd-jump-point.gif" alt="The QT page through a jump point transit, Stanton to Pyro: standby at the gateway, aperture, corridor (sped up), breakout, transit complete" width="420">
-<img src="docs/images/mfd-pilot-tools.png" alt="Pilot tools over the systems page: flight time 18:20 running, a 5-minute countdown at 3:12 with its bar draining" width="360">
+<img src="docs/images/mfd-pilot-tools.png" alt="Pilot tools over the systems page: flight time 18:20 running, a 5-minute countdown at 3:12 with its bar draining, and the last landing" width="360">
 
 The buttons around the screen are the MFD's own buttons (OSBs). Press them on a real MFD unit, or click / tap
 them on screen.
@@ -308,14 +308,13 @@ that read it. Otherwise give the script the passphrase in its own settings (SC-F
 
 ## Stream Deck
 
-> **Frozen for now.** Cloud Imperium Games and Elgato now ship an official Star Citizen plugin and profiles
-> for the Stream Deck. This plugin keeps working as it is but gets no new features for the time being. Using
-> the official one instead? **Turn off** in the app's Stream Deck row, so the two don't compete.
+> Cloud Imperium Games and Elgato also ship an official Star Citizen plugin and profiles for the Stream Deck.
+> Using that one instead? **Turn off** in the app's Stream Deck row, so the two don't compete.
 
 ![The SC Telemetry XL profile on a Stream Deck XL](docs/images/deck-xl.jpg)
 
-Live keys for altitude, vertical speed, gear, lights, IFCS modes, fuel, oxygen, food and water and more, plus
-an **Alerts** key that tells you when something needs attention, and automatic **flight / on foot / turret**
+Live keys for altitude, vertical speed, gear, lights, IFCS modes, fuel, oxygen, food and water and more, a
+**quantum travel key** that fills up during the jump and follows jump point transits too, plus an **Alerts** key that tells you when something needs attention, and automatic **flight / on foot / turret**
 pages on the Stream Deck XL. Setting up keys, your own icons, pages, the Alerts key and the bundled XL profile:
 **[docs/stream-deck.md](docs/stream-deck.md)**.
 

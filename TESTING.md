@@ -25,7 +25,10 @@ else, please go through [docs/testing-mfd-units.md](docs/testing-mfd-units.md).
 - Other ships, other seats (co-pilot, turret, remote turret) — what shows, what goes dark?
 - Auto paging (XL): sit down, stand up, take a turret seat — does the deck follow? Wrong page anywhere?
 - Voice: approach and land — do the height callouts match? Any SINK RATE / CHECK GEAR when there shouldn't be?
-- Cockpit MFDs: do the pages switch by themselves at the right moments (LAND on approach, GND, BIO on foot)?
+- Cockpit MFDs: do the pages switch by themselves at the right moments (LAND and GND on approach, QT when you calibrate; SUIT on foot if you
+  switched it on in TOOLS > PAGES)?
+- PWR page: tap − / + for one step, hold for min / max. Does each one reach the ship?
+- Stream Deck: the QT status key through a quantum jump and a jump point.
 - A key or style you wish existed.
 
 ## Recording a session (very helpful)

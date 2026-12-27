@@ -345,7 +345,7 @@ class App:
         self.b_bbfolder = flat_button(bb_row, "Folder", self.open_blackbox_folder, self.f_small)
         self.b_bbfolder.pack(side="right", padx=(4, 0))
 
-        # Stream Deck last: frozen since CIG and Elgato ship an official plugin; few will use ours
+        # Stream Deck last: CIG and Elgato ship an official plugin too, so fewer will use this one
         deck_row = tk.Frame(mods, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
         deck_row.pack(fill="x", pady=(6, 0))
         self.deck_light = Light(deck_row)
