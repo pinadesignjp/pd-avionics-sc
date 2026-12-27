@@ -256,9 +256,12 @@
   /* LAND, middle column: speed next to the altitude tape, V/S next to its own; one spot for the messages; compass at the bottom */
   .lctr { position: relative; min-width: 0; }
   .lctr .nums2 { display: flex; justify-content: space-between; font-size: 14px; color: var(--dim); height: 78px; border-bottom: 1px solid var(--faint); }
-  .lctr .nums2 div + div { text-align: right; }
+  .lctr .nums2 div:last-child { text-align: right; }
   .lctr .nums2 b { display: block; font-size: 56px; line-height: 58px; font-weight: normal; color: var(--val); font-variant-numeric: tabular-nums; }
-  .lctr .nums2 b.bad { color: var(--major); }
+  .lctr .nums2 b.bad { color: var(--major); } .lctr .nums2 b.warn { color: var(--minor); }
+  .lctr .varr { position: absolute; left: 104px; top: 26px; width: 36px; height: 38px;   /* fixed: fits between 280 and -125 */
+    fill: var(--fg); } .lctr .varr.flat { fill: var(--dim); }
+  .lctr .varr.warn { fill: var(--minor); } .lctr .varr.bad { fill: var(--major); }
   .lctr .cfg { margin-top: 6px; }
   .lmsg { height: 44px; margin-top: 10px; box-sizing: border-box; text-align: center; font-size: 27px; line-height: 44px; }
   .lmsg.bad { background: var(--major); color: #fff; animation: blink .5s steps(1) infinite; }
@@ -541,6 +544,8 @@ const SINK_H = 100;           // SINK RATE below this height...
 const SINK_VS = -8;           // ...sinking faster than this (m/s)...
 const SINK_TTG_S = 4;         // ...and ground less than this many seconds away at that rate
 const SINK_REPEAT_MS = 3000;
+// V/S arrow on LAND: same limits as the Stream Deck key (SINK_* in faces.py), change them together
+const VS_CAUTION = -5, VS_WARN = -10, VS_NEAR_M = 150;
 const CHKGEAR_H = 40;         // CHECK GEAR: gear up below this height... (25 fired only ~1.5 s before the 12-08 belly landing)
 const CHKGEAR_SPD = 15;       // ...slower than this (m/s, so low fast passes don't count)...
 const CHKGEAR_VS = -1;        // ...descending...
@@ -1092,10 +1097,13 @@ const BODY = {
     // same rules as the voice warnings: the bridge's when it speaks them, else this page's own (trackCallouts)
     const sink = hubVoice() ? hubSt.warning === "sink_rate" : co.sinkNow;
     const gearWarn = hubVoice() ? hubSt.warning === "check_gear" : co.gearNow;
+    // the arrow and the number: amber, then red when coming down fast near the ground (same limits as the Stream Deck's V/S key)
+    const near = !landed && h != null && h < VS_NEAR_M;
+    const tone = sink || (near && vs < VS_WARN) ? "bad" : near && vs < VS_CAUTION ? "warn" : "";
     const n = v => (Math.abs(v) < 9.95 ? v.toFixed(1) : Math.round(v)).toString().replace(/^-0\.0$/, "0.0");
     return `<div class="fgrid">
       ${heightTape(h)}
-      <div class="lctr"><div class="nums2"><div>SPEED m/s<b>${n(spd)}</b></div><div>V/S m/s<b class="${sink ? "bad" : ""}">${vs >= 0.05 ? "+" : ""}${n(vs)}</b></div></div>
+      <div class="lctr"><div class="nums2"><div>SPEED m/s<b>${n(spd)}</b></div>${vsArrow(vs, tone)}<div>V/S m/s<b class="${tone}">${vs >= 0.05 ? "+" : ""}${n(vs)}</b></div></div>
         ${configLine()}
         ${gearWarn ? '<div class="lmsg bad">CHECK GEAR</div>' : sink ? '<div class="lmsg bad">SINK RATE</div>' : landed ? '<div class="lmsg good">LANDED</div>' : ""}
         ${halfRose(I("heading"), Math.sqrt(Math.max(0, spd * spd - vs * vs)), h, landed)}</div>
@@ -1274,6 +1282,10 @@ function altTape(alt, ra) {
   }
   if (ra != null) { const gy = y(alt - ra); if (gy < 100) h += `<div class="gnd" style="top:${Math.max(0, gy)}%"></div>`; }
   return `<div class="awrap"><div class="ttl">ALT m</div><div class="atape">${h}<div class="cur">${Math.round(alt)}</div></div>${gcBox}</div>`;
+}
+function vsArrow(vs, tone) {       // rising / falling; a flat bar while level (within 0.25 m/s, as on the Stream Deck key)
+  const up = vs >= 0.25, down = vs <= -0.25;
+  return `<svg class="varr ${up || down ? tone : "flat"}" viewBox="0 0 44 46"><path d="${up ? "M22,3L43,42H1Z" : down ? "M22,43L1,4H43Z" : "M4,20H40V26H4Z"}"/></svg>`;
 }
 function vsTape(vs, VMAX, marks = [10, 50], sink) {   // square-root scale: fine near zero, still shows big climbs
   const p = v => Math.sign(v) * Math.sqrt(Math.min(Math.abs(v), VMAX) / VMAX) * 46, land = VMAX < 100;
