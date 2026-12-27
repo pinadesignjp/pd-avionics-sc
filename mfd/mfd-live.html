@@ -258,8 +258,9 @@
   .lctr .nums2 { display: flex; justify-content: space-between; font-size: 14px; color: var(--dim); height: 78px; border-bottom: 1px solid var(--faint); }
   .lctr .nums2 div:last-child { text-align: right; }
   .lctr .nums2 b { display: block; font-size: 56px; line-height: 58px; font-weight: normal; color: var(--val); font-variant-numeric: tabular-nums; }
+  .lctr .nums2 b i { font-style: normal; font-size: 30px; vertical-align: 9px; margin-right: 2px; }   /* small sign: leaves the arrow its room */
   .lctr .nums2 b.bad { color: var(--major); } .lctr .nums2 b.warn { color: var(--minor); }
-  .lctr .varr { position: absolute; left: 104px; top: 26px; width: 36px; height: 38px;   /* fixed: fits between 280 and -125 */
+  .lctr .varr { position: absolute; left: 50%; margin-left: -18px; top: 26px; width: 36px; height: 38px;   /* the middle, always */
     fill: var(--fg); } .lctr .varr.flat { fill: var(--dim); }
   .lctr .varr.warn { fill: var(--minor); } .lctr .varr.bad { fill: var(--major); }
   .lctr .cfg { margin-top: 6px; }
@@ -1103,7 +1104,7 @@ const BODY = {
     const n = v => (Math.abs(v) < 9.95 ? v.toFixed(1) : Math.round(v)).toString().replace(/^-0\.0$/, "0.0");
     return `<div class="fgrid">
       ${heightTape(h)}
-      <div class="lctr"><div class="nums2"><div>SPEED m/s<b>${n(spd)}</b></div>${vsArrow(vs, tone)}<div>V/S m/s<b class="${tone}">${vs >= 0.05 ? "+" : ""}${n(vs)}</b></div></div>
+      <div class="lctr"><div class="nums2"><div>SPEED m/s<b>${n(spd)}</b></div>${vsArrow(vs, tone)}<div>V/S m/s<b class="${tone}">${Math.abs(vs) >= 99.5 ? "" : vs >= 0.05 ? "<i>+</i>" : vs <= -0.05 ? "<i>−</i>" : ""}${n(Math.abs(vs))}</b></div></div>
         ${configLine()}
         ${gearWarn ? '<div class="lmsg bad">CHECK GEAR</div>' : sink ? '<div class="lmsg bad">SINK RATE</div>' : landed ? '<div class="lmsg good">LANDED</div>' : ""}
         ${halfRose(I("heading"), Math.sqrt(Math.max(0, spd * spd - vs * vs)), h, landed)}</div>
