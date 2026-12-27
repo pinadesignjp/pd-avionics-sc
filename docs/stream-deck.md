@@ -101,8 +101,14 @@ Five things to pick under **Quantum** in the **Shows** list:
 - **QT spool + calibration** — both bars on one key.
 
 Outside a jump the last four show "— —" when they have nothing to say. Set **Tap** to nothing for a display-only key, or
-to *Custom keys…* with your own quantum bind. Jump point (gateway) transits aren't covered: the game doesn't report
-them as quantum travel.
+to *Custom keys…* with your own quantum bind.
+
+**Jump points.** The QT status key also follows a wormhole transit, in blue. At a gateway in NAV mode it shows where the
+gateway leads and READY, or SLOW DOWN above 300 m/s (our own guideline, not a game rule). Then the aperture charge, the
+countdown with the quantum fuel used, and the result: the time it took, or INCOMPLETE if you were thrown out. The game
+gives no arrival time, so the countdown is an **estimate** from your last transits of that route; it turns amber for the
+last 10 seconds, and past the estimate it counts up with a **+**. On a route you haven't flown yet it just counts up. In
+the *key fills up* style the edge of the fill shakes with the ship's G meter. The other Quantum keys stay out of it.
 
 ## Your own icons: SC Icon
 

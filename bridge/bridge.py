@@ -70,6 +70,7 @@ import playback
 import schema
 import sounds
 import timers
+import transit
 import blackbox
 import winsys
 from radar import RadarTracker
@@ -234,7 +235,8 @@ def _save_settings():
     if not voice["path"]:
         return
     d = {"callouts_muted": voice["muted"], "radar_offsets": voice["radar"].offsets if voice["radar"] else {},
-         "landing_message": landing["mode"], "power_off_look": panel["power_off"]}
+         "landing_message": landing["mode"], "power_off_look": panel["power_off"],
+         "transits": deck.cx.jp.history.routes}
     try:
         tmp = voice["path"] + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -253,6 +255,9 @@ def init_voice(no_voice=False):
     landing["mode"] = d.get("landing_message") if d.get("landing_message") in LANDING_MODES else "line"
     panel["power_off"] = d.get("power_off_look") if d.get("power_off_look") in POWER_OFF_LOOKS else "dark"
     offsets = {k: float(v) for k, v in (d.get("radar_offsets") or {}).items() if isinstance(v, (int, float))}
+    deck.cx.jp.reset()
+    deck.cx.jp.history = transit.History(d.get("transits"))
+    deck.cx.jp.saved = _save_settings
     voice.update(muted=bool(d.get("callouts_muted", False)), radar=RadarTracker(offsets=offsets),
                  height=None, warning=None, landed=False, gear_down=False, radar_m=None, dropout=False,
                  calls=None)                         # a fresh callout tracker for every run
@@ -578,6 +583,12 @@ async def hub_op(ws, msg):
     op, var = msg.get("op"), msg.get("var")
     if isinstance(op, str) and op.startswith("player."):
         await player_op(ws, msg)
+        return
+    if op == "transits.merge":                         # a page's own jump point history (no reply needed)
+        n = deck.cx.jp.history.merge(msg.get("routes"))
+        if n:
+            log(f"jump point history: {n} transit(s) taken over from a cockpit page")
+            _save_settings()
         return
     if op == "layout.save":
         err = save_layout_window(msg.get("window"), msg.get("screens"), msg.get("fit"))

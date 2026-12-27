@@ -9,11 +9,13 @@ does something. White = plain value, green = on/active, amber = caution/in progr
 dim grey = off. Full-bleed yellow/red with black text = "look at me" (waiting / warning).
 """
 import math
+import random
 from itertools import combinations
 
 from quantum import Quantum, fmt_dist
 from timers import COUNTDOWN_MIN, style_target
 from timers import fmt as fmt_time
+from transit import LAST_S, NEAR_READY, Transit
 
 # ---------------------------------------------------------------- look
 BG, WHITE, GREEN, AMBER, RED = "#000000", "#e6efe8", "#3cff6e", "#ffb000", "#ff4040"
@@ -21,7 +23,8 @@ LABEL, DIM, TRACK = "#9fb8a4", "#4a5a4e", "#1a221c"
 OFF = "#3a463c"              # unlit / off state: darker than DIM - the LCD keys show DIM almost white
 # Windows has Bahnschrift's narrower cut as its own family name; plain Bahnschrift is the fallback.
 FONT = "'Bahnschrift SemiCondensed', Bahnschrift, 'Roboto Condensed', 'Arial Narrow', sans-serif"
-COLORS = {"normal": WHITE, "good": GREEN, "caution": AMBER, "warn": RED, "off": OFF, "nodata": DIM}
+JUMP = "#63d6ff"             # jump point transits, as on the QT page
+COLORS = {"jump": JUMP, "normal": WHITE, "good": GREEN, "caution": AMBER, "warn": RED, "off": OFF, "nodata": DIM}
 
 # ---------------------------------------------------------------- tuning (same spirit as the MFD constants)
 NO_READING = 1e30            # altitude / radar altitude 3.4e38 = "no reading" (space, stations)
@@ -119,11 +122,18 @@ class Context:
         self.now = 0.0
         self.timers = lambda: {}    # set by the bridge: timers.Timers.state()
         self.qt = Quantum()
+        self.jp = Transit()
 
-    def observe(self, frame, now, clock=None):
-        """clock: the recording's time when the frames come from one (jump timing follows it, whatever the speed)."""
+    def observe(self, frame, now, clock=None, demo=False, seek=False):
+        """clock: the recording's time when the frames come from one (jump timing follows it, whatever the speed).
+        seek: the recording jumped to another moment."""
         self.now = now
-        self.qt.update(frame, now if clock is None else clock)
+        if seek:
+            self.qt.reset()
+            self.jp.reset()
+        at = now if clock is None else clock
+        self.qt.update(frame, at)
+        self.jp.update(frame, at, None if demo or clock is not None else now * 1000)
         ins = _get(frame, "vehicle", "state", "flight", "instruments") or {}
         r, a = ins.get("radar_altitude"), ins.get("altitude")
         good = r is not None and r < NO_READING
@@ -524,6 +534,48 @@ def _timer(key):
 
 
 # ---- quantum travel (quantum.py) ----
+def f_qt_or_jump(frame, cx):
+    """The QT status key: a jump point transit takes it over, the standby at a gateway only while no jump is set up."""
+    if not _vehicle(frame):
+        return None
+    if cx.jp.active or (cx.jp.phase == "NEAR" and cx.qt.phase in ("OFF", "SPOOL", "READY")):
+        return f_transit(cx.jp)
+    return f_qt_status(cx.qt)
+
+
+def f_transit(j):
+    fuel = f"{j.fuel:.1f}% fuel"
+    if j.phase == "NEAR":
+        ready = j.speed < NEAR_READY
+        r = Reading(text=_cut(j.to, 10) or "GATEWAY", tone="jump", label="JUMP POINT",
+                    alt_text="READY" if ready else "SLOW DOWN")
+        r.alt_tone = "good" if ready else "caution"
+        return r
+    if j.phase == "APERTURE":                 # no number for this in the game: it climbs with the seconds, as on the MFD
+        charge = min(0.99, 1 - math.exp(-j.elapsed / 3))
+        return Reading(text=f"{charge * 100:.0f}", unit="%", tone="caution", frac=charge, label="APERTURE")
+    if j.phase == "TRANSIT":
+        left = j.left
+        if left is None:                      # first time on this route: nothing to estimate from
+            r = Reading(text=fmt_time(j.elapsed), tone="jump", frac=0.0)
+            r.fill, r.sub = 0.0, "first transit"
+        else:
+            over = left < 0
+            r = Reading(text="+" + fmt_time(math.ceil(-left)) if over else fmt_time(math.ceil(left)),
+                        tone="caution" if left <= LAST_S else "jump", frac=min(1.0, j.elapsed / j.mean))
+            r.fill, r.sub = r.frac, fuel
+        r.label = "OVER ESTIMATE" if left is not None and left < 0 else _cut("TO " + j.to, 16)
+        r.size = _fit(r.text, TIMER_SIZES)
+        r.shake, r.seed = min(1.0, j.g / 45), int(j.now * 7)
+        return r
+    done = j.phase == "DONE"
+    r = Reading(text=f"{j.elapsed:.1f} s" if done else fmt_time(j.elapsed), tone="good" if done else "caution",
+                label="TRANSIT" if done else "INCOMPLETE")
+    r.fill = 1.0
+    r.sub = fuel + " lost" if not done else "first transit" if j.mean is None else f"{j.elapsed - j.mean:+.1f} s vs est.".replace("-", "−")
+    return r
+
+
 def _in_ship(f):
     return lambda frame, cx: f(cx.qt) if _vehicle(frame) else None
 
@@ -676,7 +728,8 @@ def st_twostate(r, label, hint, now):
     body = _label(r.label or label)
     body += _t(72, 78, r.text, _fit(r.text, ((4, 32), (6, 30), (8, 26), (10, 22))), color, 700)
     if r.alt_text:                        # the other state is always quieter than the current one
-        body += _t(72, 106, r.alt_text, 17, OFF if r.tone == "off" else DIM, 600)
+        quiet = COLORS.get(getattr(r, "alt_tone", None), OFF if r.tone == "off" else DIM)
+        body += _t(72, 106, r.alt_text, 17, quiet, 600)
     return _svg(body + _hint(hint))
 
 
@@ -738,10 +791,15 @@ def st_arrow(r, label, hint, now):
 
 def st_qt(r, label, hint, now):
     """Number + bar while something is counting, a word otherwise."""
-    return (st_status if r.frac is None else st_bar)(r, label, hint, now)
+    if r.frac is None:
+        return (st_twostate if r.alt_text else st_status)(r, label, hint, now)
+    return st_bar(r, label, hint, now)
 
 
-FILLS = {"good": ("#0d4d22", GREEN), "caution": ("#5c3f00", AMBER)}      # tone: (fill, its leading edge)
+FILLS = {"jump": ("#0b3a4d", JUMP), "good": ("#0d4d22", GREEN), "caution": ("#5c3f00", AMBER)}      # tone: (fill, its leading edge)
+
+
+SHAKE_PX = 13                             # how far the edge jumps at 45 G and more
 
 
 def st_qt_fill(r, label, hint, now):
@@ -753,12 +811,20 @@ def st_qt_fill(r, label, hint, now):
     fill, edge = FILLS.get(r.tone, FILLS["good"])
     part = max(0.0, min(1.0, part))
     top = round(144 * (1 - part), 1)
-    body = f'<rect x="0" y="{top}" width="144" height="{round(144 - top, 1)}" fill="{fill}"/>'
-    if 0 < part < 1:
+    shake = getattr(r, "shake", 0.0) * SHAKE_PX
+    body = ""
+    if shake and 0 < part < 1:            # a jump point tunnel: the edge is as rough as the G meter
+        noise = random.Random(r.seed)
+        edge_pts = " ".join(f"{x},{max(0.0, min(144.0, top + noise.uniform(-shake, shake))):.1f}" for x in range(0, 145, 12))
+        body = (f'<polygon points="{edge_pts} 144,144 0,144" fill="{fill}"/>'
+                f'<polyline points="{edge_pts}" fill="none" stroke="{edge}" stroke-width="3"/>')
+    elif part > 0:
+        body = f'<rect x="0" y="{top}" width="144" height="{round(144 - top, 1)}" fill="{fill}"/>'
+    if 0 < part < 1 and not shake:
         body += f'<rect x="0" y="{max(0.0, round(top - 1.5, 1))}" width="144" height="3" fill="{edge}"/>'
     body += _label(r.label or label, WHITE)
     up = 8 if hint else 0                 # room for the hint line
-    size = _fit(r.text, ((4, 50), (5, 44), (7, 30)))
+    size = _fit(r.text, ((4, 50), (5, 44), (6, 38), (7, 30)))
     body += _t(72, (92 if r.sub else 88) - up, r.text, size, WHITE, 700)
     if r.sub:
         body += _t(72, 120 - up, r.sub, 17, WHITE, 600)
@@ -895,7 +961,7 @@ FIELDS = {
     "pressure":     ("Environment", "PRESSURE", f_pressure,          ["value", "bar"]),
     "gravity":      ("Environment", "GRAVITY", f_gravity,            ["value"]),
     "breathable":   ("Environment", "AIR",  f_breathable,            ["twostate", "annunciator", "status"]),
-    "qt_status":    ("Quantum", "QT",       _in_ship(f_qt_status),   ["qt", "qt_fill"]),
+    "qt_status":    ("Quantum", "QT",       f_qt_or_jump,            ["qt", "qt_fill"]),
     "qt_time":      ("Quantum", "ARRIVAL",  _in_ship(f_qt_time),     ["value", "bar"]),
     "qt_dest":      ("Quantum", "DEST",     _in_ship(f_qt_dest),     ["place"]),
     "qt_dist":      ("Quantum", "DISTANCE", _in_ship(f_qt_dist),     ["value", "bar"]),
@@ -924,7 +990,7 @@ FIELD_NAMES = {
     "heart": "Heart rate", "locomotion": "Seated / on foot / EVA", "body_temp": "Body temperature",
     "out_temp": "Outside temperature", "pressure": "Pressure", "gravity": "Gravity (ZERO G)",
     "breathable": "Breathable air", "light_amp": "Light amplification",
-    "qt_status": "QT status (spool, calibration, countdown...)", "qt_time": "QT time to arrival", "qt_dest": "QT destination",
+    "qt_status": "QT + jump point status (countdown...)", "qt_time": "QT time to arrival", "qt_dest": "QT destination",
     "qt_dist": "QT distance left", "qt_drive": "QT spool + calibration",
     "stopwatch": "Stopwatch 1", "stopwatch2": "Stopwatch 2", "stopwatch3": "Stopwatch 3",
     "flight_time": "Flight time (take-off to landing)",

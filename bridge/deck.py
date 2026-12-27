@@ -307,7 +307,7 @@ async def update(latest):
     """Called for every message the bridge broadcasts."""
     state["latest"] = latest
     if "frame" in latest:
-        cx.observe(latest["frame"], time.time(), latest.get("replay"))
+        cx.observe(latest["frame"], time.time(), latest.get("replay"), demo=bool(latest.get("fake")), seek=bool(latest.get("jump")))
     await _redraw()
 
 

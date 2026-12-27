@@ -543,7 +543,8 @@ const dep = s => (s || "").replace("VEHICLE_COMPONENT_DEPLOYMENT_STATE_", "");
 
 function connect() {
   ws = new WebSocket(WS_URL);
-  ws.onopen = () => { link = "bridge"; };
+  // the transits this window has seen go to the hub, for the Stream Deck's estimate (it skips the ones it has)
+  ws.onopen = () => { link = "bridge"; ws.send(JSON.stringify({ op: "transits.merge", routes: jpAll() })); };
   ws.onclose = () => { link = "nobridge"; F = null; hubSt = null; directPads = null; setTimeout(connect, 2000); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
