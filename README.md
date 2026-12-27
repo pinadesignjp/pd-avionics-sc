@@ -175,7 +175,8 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
 - **Flight:** **FLT** switches by itself between **LAND** (height above the gear, vertical speed, gear and
   VTOL, the SINK RATE / GEAR warnings), **ATMO** (altitude tape with ground clearance, flight path angle and
   turn rate, speed, G load, boost) and **SPACE** — or pin one with the bottom-row buttons. **IFCS** shows and
-  toggles the flight assists. **QT** (quantum travel) comes up when you calibrate or jump: drive spool,
+  toggles the flight assists. Each FLT key has a lamp on the outer edge: normally the left column is hollow and the
+  assists on the right (gravity comp, prox, wind) are filled; one that's off turns amber. **QT** (quantum travel) comes up when you calibrate or jump: drive spool,
   calibration, destination, the jump countdown, then the drop and the drive's cooldown, with the nav computer
   working through each step.
   **Jump points:** at a gateway, QT goes to a calm **JUMP POINT** standby; when the wormhole pulls you in it

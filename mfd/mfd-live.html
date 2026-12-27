@@ -25,6 +25,15 @@
   .cold small { font-size: 13px; color: var(--faint); opacity: .8; }
   .osb.armed { color: #000; background: var(--minor); animation: blink .5s steps(1) infinite; }
   .osb.hit { box-shadow: 0 0 0 3px #fff; }
+  /* FLT keys: a lamp on the outer edge instead of a lit box. In a normal setup the left column is hollow, the right one filled */
+  .osb.lmp { border-width: 0; } .osb.lmp.l { left: 8px; padding-left: 22px; } .osb.lmp.r { right: 8px; padding-right: 22px; }
+  .osb.lmp .lp { position: absolute; top: 50%; height: 40px; margin-top: -20px; width: 12px; box-sizing: border-box; border: 1.5px solid var(--dim); border-radius: 2px; }
+  .osb.lmp.l .lp { left: 0; } .osb.lmp.r .lp { right: 0; }
+  .osb.lmp.lon .lp { background: var(--fg); border-color: var(--fg); } .osb.lmp.lon small { color: var(--fg); }
+  .osb.lmp.bad, .osb.lmp.bad small { color: var(--minor); } .osb.lmp.bad .lp { background: var(--minor); border-color: var(--minor); }
+  .osb.lmp.white { color: var(--val); }
+  .osb.quiet.on { background: none; } .osb.quiet.on.plain { border-color: transparent; } .osb.quiet.on.plain small { color: var(--dim); }
+  .osb.quiet small.warn { color: var(--minor); }
   .content { position: absolute; left: 132px; right: 132px; top: 92px; bottom: 96px; }
   .ann { display: flex; gap: 6px; }
   .ann span { flex: 1; text-align: center; font-size: 15px; padding: 3px 0; border-radius: 2px;
@@ -249,6 +258,8 @@
   .chips { display: flex; gap: 5px; }
   .chips span { flex: 1; text-align: center; font-size: 13px; padding: 3px 0; border: 1px solid var(--faint); color: var(--dim); border-radius: 2px; }
   .chips span.y { color: #000; background: var(--fg); border-color: var(--fg); }
+  .cfg { display: flex; justify-content: space-between; align-items: center; height: 26px; font-size: 16px; color: var(--val); white-space: nowrap; }
+  .cfg span { font-size: 14px; color: var(--dim); } .cfg b { font-weight: normal; color: #000; background: var(--minor); padding: 3px 9px; border-radius: 2px; }
   .meter { font-size: 13px; color: var(--dim); }
   .meter .bar { position: relative; height: 14px; border: 1px solid var(--dim); margin-top: 2px; }
   .meter .bar i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: #1b5a72; }
@@ -286,7 +297,7 @@
   /* flight path ladder */
   .fpa { position: relative; flex: 1; min-height: 0; border: 1px solid var(--faint); overflow: hidden; }
   .fpa svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .fpa svg text { font-size: 13px; fill: var(--dim); dominant-baseline: central; }
+  .fpa svg text { font-size: 13px; fill: var(--dim); dominant-baseline: central; paint-order: stroke; stroke: #000; stroke-width: 5px; }
   .fpa .lab, .fpa .trn, .fpa .val { position: absolute; font-size: 13px; color: var(--dim); background: #000; padding: 1px 4px; }
   .fpa .lab { left: 2px; top: 2px; }
   .fpa .val { right: 2px; top: 2px; font-size: 17px; color: var(--val); }
@@ -584,6 +595,12 @@ function onAck(m) {
 const st = { armed: null, footWas: false, flt: { auto: null }, radar: { echo: false, prev: null, since: 0 } };   // per-screen settings: sv
 const pw = k => !!V("power." + k);
 const flag = (label, on, action, sub) => ({ label, sub: () => sub ? sub() : (on() ? "ON" : "OFF"), lit: on, action });
+// The flight assists that are normally on: off = amber (key lamp, and the line under the speed, which also covers ESP: no key).
+// Not judged without flight data or with the engines off; ESP not in NAV mode, where the game may switch it itself.
+const ASSISTS = { "G-COMP": "ifcs_gravity_compensation", PROX: "ifcs_proximity_assist", WIND: "ifcs_wind_compensation", ESP: "ifcs_esp" };
+const assistOff = k => !!V("flight.settings") && pw("engines") && !(avail(ASSISTS[k]) || {}).e && !(k === "ESP" && inNav());
+const assist = (label, action) => ({ ...flag(label, () => !!(avail(ASSISTS[label]) || {}).e, action), lamp: true, bad: () => assistOff(label) });
+const lamp = o => ({ ...o, lamp: true });
 
 // FLT mode buttons: pinned mode = filled, auto-chosen mode = outlined with "auto"
 const modeBtn = m => ({ label: m,
@@ -645,11 +662,13 @@ const OSB = {
           fn: sid => setScreen(sid, "bioAuto", !sv[sid].bioAuto) },
   },
   FLT: {
-    9: flag("WIND", () => !!(avail("ifcs_wind_compensation") || {}).e, "v_ifcs_wind_compensation_toggle"),   // ESP moved to IFCS only
-    16: flag("CRUISE", () => !!(avail("ifcs_cruise_mode") || {}).e, "v_ifcs_throttle_swap_mode"),
-    15: { label: "AUTO", sub: sid => (sv[sid].fltPin ? "" : "ON"), lit: sid => !sv[sid].fltPin, fn: sid => setScreen(sid, "fltPin", null) },
-    14: modeBtn("LAND"), 13: modeBtn("ATMO"), 12: modeBtn("SPACE"),
-    11: { label: "CALLOUT",
+    // left = normally off / up, right = normally on: a wrong one breaks the line of lamps
+    9: assist("WIND", "v_ifcs_wind_compensation_toggle"),   // ESP moved to IFCS only
+    16: lamp(flag("CRUISE", () => !!(avail("ifcs_cruise_mode") || {}).e, "v_ifcs_throttle_swap_mode")),
+    15: { label: "AUTO", quiet: true, plain: true, sub: sid => (sv[sid].fltPin ? "" : "ON"), lit: sid => !sv[sid].fltPin, fn: sid => setScreen(sid, "fltPin", null) },
+    14: { ...modeBtn("LAND"), quiet: true }, 13: { ...modeBtn("ATMO"), quiet: true }, 12: { ...modeBtn("SPACE"), quiet: true },
+    11: { label: "CALLOUT", quiet: true, plain: true,
+          warn: () => (hubVoice() ? hubSt.callout.muted : co.muted || co.blocked),
           sub: () => (hubVoice() ? (hubSt.callout.muted ? "MUTED" : "ON") : co.blocked ? "NO AUDIO" : co.muted ? "MUTED" : "ON"),
           lit: () => (hubVoice() ? !hubSt.callout.muted : !co.muted && !co.blocked),
           fn: () => {                     // unmuting plays one callout as a sound check (the bridge does that itself)
@@ -660,14 +679,15 @@ const OSB = {
               coAudio["callouts-on"] ? playCallout("callouts-on", true) : hs.length && playCallout(Math.min(...hs), true);
             }
           } },
-    6: flag("CPLD", () => !!(avail("ifcs_coupled") || {}).e, "v_ifcs_vector_decoupling_toggle"),
-    7: flag("G-COMP", () => !!(avail("ifcs_gravity_compensation") || {}).e, "v_ifcs_gravity_compensation_toggle"),
-    8: flag("SPD LIM", () => !!(avail("ifcs_speed_limiter") || {}).e, "v_ifcs_speed_limiter_toggle"),
-    10: { label: "FLT RDY", action: "v_flightready" },
-    17: flag("LIGHTS", () => !!V("lights_enabled"), "v_lights"),
-    18: flag("PROX", () => !!(avail("ifcs_proximity_assist") || {}).e, "v_ifcs_proximity_assist_toggle"),
-    19: { label: "VTOL", sub: () => dep(V("flight.state.vtol")) || "—", lit: () => dep(V("flight.state.vtol")) === "DEPLOYED", action: "v_vtol_toggle" },
-    20: { label: "GEAR", sub: () => dep(V("flight.state.gear")) || "—", lit: () => dep(V("flight.state.gear")) === "DEPLOYED", action: "v_toggle_landing_system" },
+    6: { label: "CPLD", lamp: true, labelFn: () => ((avail("ifcs_coupled") || {}).e ? "COUPLED" : "DECPLD"),   // both are normal: white, no amber
+         lit: () => !!(avail("ifcs_coupled") || {}).e, white: () => !!V("flight.settings") && !(avail("ifcs_coupled") || {}).e, action: "v_ifcs_vector_decoupling_toggle" },
+    7: assist("G-COMP", "v_ifcs_gravity_compensation_toggle"),
+    8: assist("PROX", "v_ifcs_proximity_assist_toggle"),
+    10: { label: "FLT RDY", lamp: "none", action: "v_flightready" },
+    17: lamp(flag("LIGHTS", () => !!V("lights_enabled"), "v_lights")),
+    18: lamp(flag("SPD LIM", () => !!(avail("ifcs_speed_limiter") || {}).e, "v_ifcs_speed_limiter_toggle")),
+    19: { label: "VTOL", lamp: true, sub: () => dep(V("flight.state.vtol")) || "—", lit: () => dep(V("flight.state.vtol")) === "DEPLOYED", action: "v_vtol_toggle" },
+    20: { label: "GEAR", lamp: true, sub: () => dep(V("flight.state.gear")) || "—", lit: () => dep(V("flight.state.gear")) === "DEPLOYED", action: "v_toggle_landing_system" },
   },
   IFCS: {
     20: flag("CPLD", () => !!(avail("ifcs_coupled") || {}).e, "v_ifcs_vector_decoupling_toggle"),
@@ -1026,7 +1046,7 @@ const BODY = {
       ${altTape(alt, ra)}
       <div class="ctr">${hdgStrip(hdg)}${fpaLadder(fpa)}
         <div class="big2">${Math.round(spd)}<small>m/s</small></div>
-        ${chips()}${gMeter()}${boostMeter()}</div>
+        ${configLine()}${gMeter()}${boostMeter()}</div>
       ${vsTape(vs, 200)}
     </div>`;
   },
@@ -1036,7 +1056,7 @@ const BODY = {
     return `<div class="fl" style="display:flex;flex-direction:column;gap:12px">
       <div class="big2" style="font-size:64px;margin-top:10px">${Math.round(spd)}<small>m/s</small></div>
       <div class="cpl ${cpl ? "" : "dec"}">${cpl ? "COUPLED" : "DECOUPLED"}</div>
-      ${chips(true)}${gMeter()}${boostMeter()}${h2Meter()}</div>`;
+      ${chips()}${gMeter()}${boostMeter()}${h2Meter()}</div>`;
   },
   NAV(sid) { return qtPage(sid); },
   LAND() {
@@ -1251,7 +1271,7 @@ function hdgStrip(hdg) {
   return `<div class="hdg"><div class="strip">${h}</div><div class="cur">${String(Math.round(hdg) % 360).padStart(3, "0")}</div></div>`;
 }
 // The ladder moves, the marker stays: the line behind the marker is the flight path angle - where the ship is GOING, from V/S
-// and speed. Not where the nose points: the game sends no pitch or roll. Below the horizon: tinted, dashed lines.
+// and speed. Not where the nose points: the game sends no pitch or roll. Below the horizon: hatched, dashed lines.
 // Eased, because at walking pace the angle swings wildly; under 5 m/s there is none, and the ladder goes back to level.
 const FPA_PX = 5.5, FPA_EASE_S = 0.2;           // px per degree
 const fp = { v: 0, t: 0 };
@@ -1259,7 +1279,8 @@ function fpaLadder(fpa) {
   const now = performance.now() / 1000, dt = Math.min(1, now - fp.t);
   fp.t = now; fp.v += ((fpa == null ? 0 : fpa) - fp.v) * (1 - Math.exp(-dt / FPA_EASE_S));
   const W = 140, H = 200, y = d => ((fp.v - d) * FPA_PX).toFixed(1);       // the marker is at 0,0
-  let l = `<rect x="${-W}" y="${y(0)}" width="${2 * W}" height="${90 * FPA_PX + H}" fill="#1c1409"/>`;
+  let l = `<defs><pattern id="gndhash" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M5 0V11" stroke="var(--faint)" stroke-width="1.2"/></pattern></defs>
+    <rect width="${2 * W}" height="${90 * FPA_PX + H}" transform="translate(${-W} ${y(0)})" fill="url(#gndhash)"/>`;
   for (let d = Math.max(-90, Math.ceil((fp.v - 40) / 5) * 5); d <= Math.min(90, fp.v + 40); d += 5) {
     if (!d) { l += `<line x1="${-W}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--fg)" stroke-width="1.5"/>`; continue; }
     const big = d % 10 === 0, x = big ? 62 : 30, c = big ? "var(--dim)" : "var(--faint)", hook = d > 0 ? 6 : -6;
@@ -1310,10 +1331,15 @@ function h2Meter() {
   return `<div class="meter">HYDROGEN<b>${h == null ? "—" : Math.round(h * 100) + "%"}</b><div class="bar">
     <i class="${h != null && h < 0.2 ? "warn" : ""}" style="width:calc(${(h || 0) * 100}% - 2px)"></i></div></div>`;
 }
-function chips(space) {
+function configLine() {                        // ATMO: how the ship is flying, and any assist that should be on but isn't
+  const off = Object.keys(ASSISTS).filter(assistOff);
+  if (!V("flight.settings")) return `<div class="cfg"></div>`;
+  return `<div class="cfg">${(avail("ifcs_coupled") || {}).e ? "COUPLED" : "DECOUPLED"}${
+    off.length ? `<b>${off.length > 2 ? off.length + " ASSISTS" : off.join(" · ")} OFF</b>` : pw("engines") ? "<span>ASSISTS NORMAL</span>" : ""}</div>`;
+}
+function chips() {                             // SPACE
   const on = k => !!(avail(k) || {}).e;
-  const list = space ? [["CRUISE", "ifcs_cruise_mode"], ["ESP", "ifcs_esp"], ["G-SAFE", "ifcs_g_safe"], ["LIM", "ifcs_speed_limiter"]]
-                     : [["CRUISE", "ifcs_cruise_mode"], ["LIM", "ifcs_speed_limiter"], ["CPLD", "ifcs_coupled"], ["ESP", "ifcs_esp"]];
+  const list = [["CRUISE", "ifcs_cruise_mode"], ["ESP", "ifcs_esp"], ["G-SAFE", "ifcs_g_safe"], ["LIM", "ifcs_speed_limiter"]];
   return `<div class="chips">${list.map(([t, k]) => `<span class="${on(k) ? "y" : ""}">${t}</span>`).join("")}</div>`;
 }
 
@@ -2243,7 +2269,13 @@ function drawScreen(sid) {
     const state = o.na || (o.naFn && o.naFn(sid)) ? "na" : o.sel || (o.selFn && o.selFn(sid)) ? "sel"
       : st.armed && st.armed === o.guarded ? "armed" : lit ? "on" : "";
     const zero = o.zero && o.zero() ? " zero" : "";
-    html += `<div class="osb ${cls} ${state}${zero}${o.dark ? " dark" : ""}" style="${sty}" data-k="${k}">${label}${sub ? `<small>${sub}</small>` : ""}</div>`;
+    if (o.lamp && state !== "armed" && state !== "na") {
+      const c = o.bad && o.bad() ? "bad" : lit ? "lon" : o.white && o.white() ? "white" : "";
+      html += `<div class="osb ${cls} lmp ${c}" style="${sty}" data-k="${k}">${o.lamp === "none" ? "" : '<i class="lp"></i>'}${label}${sub ? `<small>${sub}</small>` : ""}</div>`;
+      continue;
+    }
+    html += `<div class="osb ${cls} ${state}${zero}${o.dark ? " dark" : ""}${o.quiet ? " quiet" : ""}${o.plain ? " plain" : ""}" style="${sty}" data-k="${k}">${label}${
+      sub ? `<small${o.warn && o.warn() ? ' class="warn"' : ""}>${sub}</small>` : ""}</div>`;
   }
   const dark = isCold(sid), ov = page === "BIO" ? overlayBio() : dark ? null : overlay();
   const tt = toast[sid] && performance.now() - toast[sid].t < (toast[sid].ok ? 900 : 2500) ? toast[sid] : null;
