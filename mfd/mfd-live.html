@@ -683,8 +683,6 @@ const OSB = {
           fn: () => { tr.range = (tr.range + 1) % TERR_RANGES.length; store.set("terrain.range", tr.range); } },
     17: { label: "CLEAR", lamp: "none", sub: () => "trail", fn: () => { tr.pts = []; tr.edges = []; tr.lastG = null; } },
     16: MASTER,
-    10: { label: "BACK", lamp: "none", sub: sid => (sv[sid].gndJumped ? "to " + (TAB_LABEL[sv[sid].gndPrev] || sv[sid].gndPrev) : ""),
-          fn: sid => { const w = sv[sid]; w.page = w.gndJumped ? w.gndPrev : w.home; w.gndJumped = false; w.gndDismissed = true; } },
   },
   FLT: {
     // left = the ship, right = how the computer flies it (CRUISE sits opposite SPD LIM: the two speed controls)
