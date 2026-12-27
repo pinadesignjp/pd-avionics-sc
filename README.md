@@ -188,8 +188,11 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
   caution lights). Below it, one page at a time: **SHIP** (shield faces, systems, master mode, where you are, and
   a quantum range estimated from your own past jumps in that ship), **CMBT** (shield faces, HIT / MISSILE kept
   until you CLEAR them, weapons, decoys, noise, gimbals), **GND** (ground under track: what's under and behind you
-  while you land; comes up on approach), **SUIT** (health, oxygen, food and water with time-to-low; comes up
-  when you stand up) and **PWR** (every power system, and the power keys).
+  while you land, with one bar that says whether the tail is clear; comes up on approach), **SUIT** (health, oxygen, food and water with time-to-low; comes up
+  when you stand up) and **PWR** (every power system, and the power keys: tap − or + for one
+  step, hold it for min or max). The engine, shield and weapon power switches sit along the bottom of every ship
+  page. A lamp beside a key is filled when the thing is on, hollow when it's off, amber when it's off and
+  shouldn't be; a key without a lamp just does something.
 - **Pilot tools:** the bottom-right button of every systems page, **TOOLS**, opens a timer panel over the
   page: your **flight time** (starts on take-off, stops on landing) and a **stopwatch or countdown** — START /
   STOP, RESET, UP/DN, and TMR + / − for the countdown time (1 to 60 minutes). The countdown drains a bar, turns

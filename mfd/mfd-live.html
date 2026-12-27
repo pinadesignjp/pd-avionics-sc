@@ -31,7 +31,8 @@
   .osb.lmp.l .lp { left: 0; } .osb.lmp.r .lp { right: 0; }
   .osb.lmp.lon .lp { background: var(--fg); border-color: var(--fg); } .osb.lmp.lon small { color: var(--fg); }
   .osb.lmp.bad, .osb.lmp.bad small { color: var(--minor); } .osb.lmp.bad .lp { background: var(--minor); border-color: var(--minor); }
-  .osb.lmp.white { color: var(--val); }
+  .osb.armed small { color: #000; }
+  .osb.lmp.white, .osb.lmp.val small { color: var(--val); } .osb.lmp.bad.val small { color: var(--minor); } .osb.lmp.na, .osb.lmp.na small { color: var(--faint); }
   .osb.lmp.bot { padding: 0; } .osb.lmp.bot .lp { position: static; display: block; width: 64px; height: 12px; margin: 5px auto 0; }
   .content { position: absolute; left: 132px; right: 132px; top: 92px; bottom: 96px; }
   .ann { display: flex; gap: 6px; }
@@ -52,19 +53,19 @@
   .tools { position: absolute; left: 112px; width: 496px; top: 190px; height: 412px; box-sizing: border-box; z-index: 2;
     background: #020d12; border: 1.5px solid var(--fg); border-radius: 4px; }
   .tools .hd { position: absolute; left: 22px; top: 12px; font-size: 14px; letter-spacing: .2em; }
-  .tools .row { position: absolute; left: 22px; right: 22px; display: grid; grid-template-columns: 1fr auto; column-gap: 12px;
-    align-items: end; border-bottom: 1px solid var(--faint); padding-bottom: 8px; }
-  .tools .row em { font-style: normal; font-size: 13px; letter-spacing: .12em; color: var(--dim); grid-column: 1; align-self: start; }
-  .tools .row span { grid-column: 1; font-size: 14px; color: var(--dim); }
-  .tools .row .big { grid-column: 2; grid-row: 1 / span 2; font-size: 50px; font-weight: 500; line-height: 1;
-    font-variant-numeric: tabular-nums; color: #e8f1f5; text-align: right; }
-  .tools .row .big.ok { color: var(--ok); } .tools .row .big.none { color: var(--faint); }
-  .tools .row .big.warn { color: var(--minor); } .tools .row .big.over { color: var(--major); }
-  .tools .row .bar { grid-column: 1 / span 2; grid-row: 3; height: 9px; margin: 8px 0 2px; background: var(--faint); border-radius: 5px; overflow: hidden; }
-  .tools .row .bar i { display: block; height: 100%; background: #e8f1f5; border-radius: 5px; }
-  .tools .row .bar.warn i { background: var(--minor); } .tools .row .bar.over { background: #5a1a14; }
-  .tools .row.later em, .tools .row.later span { color: var(--faint); }
-  .tools .row.later { border-bottom-color: #173a46; }
+  .tools em { font-style: normal; font-size: 14px; color: var(--dim); }
+  .tools .tmr { position: absolute; left: 18px; right: 18px; top: 10px; text-align: center; }
+  .tools .tmr > em { float: left; } .tools .tmr > span { float: right; font-size: 14px; color: var(--dim); }
+  .tools .big { clear: both; display: block; font-size: 88px; line-height: 104px; font-weight: normal; color: var(--val); font-variant-numeric: tabular-nums; }
+  .tools .big.warn { color: var(--minor); } .tools .big.over { color: var(--major); }
+  .tools .bar { height: 12px; background: #173a46; } .tools .bar.none { background: none; }
+  .tools .bar i { display: block; height: 100%; background: var(--val); }
+  .tools .bar.warn i { background: var(--minor); } .tools .bar.over { background: #5a1a14; }
+  .tools .flt { display: flex; justify-content: space-between; align-items: center; height: 52px; }
+  .tools .flt b { font-size: 26px; font-weight: normal; color: var(--val); font-variant-numeric: tabular-nums; } .tools .flt b.ok { color: var(--ok); }
+  .tools .row { position: absolute; left: 0; right: 0; padding: 8px 18px 0; border-top: 1px solid #173a46; }
+  .tools .row > b { display: block; font-size: 25px; font-weight: normal; color: var(--val); }
+  .tools .ll { display: flex; align-items: center; gap: 16px; font-size: 17px; line-height: 1.3; color: var(--val); } .tools .ll .grade { font-size: 44px; line-height: 1.1; }
   .tools .tmsg { position: absolute; inset: 60px 22px 22px; display: grid; place-items: center; text-align: center;
     font-size: 22px; color: var(--minor); }
   .tools .tmsg small { display: block; font-size: 14px; color: var(--dim); margin-top: 6px; }
@@ -201,22 +202,36 @@
   .pg { position: absolute; left: 0; right: 0; top: 100px; bottom: 0; }
   .framed .overlay { inset: 100px 0 0 0; }
   .rule { border-top: 1px solid #173a46; }
+  /* PWR */
+  .prow { position: absolute; left: 0; right: 0; height: 60px; margin-top: -30px; text-align: center; color: var(--fg); font-size: 16px; line-height: 1.15; }
+  .prow b { display: block; font-size: 30px; font-weight: normal; color: var(--val); } .prow::before, .prow::after { content: ""; position: absolute; top: 28px; width: 92px; border-top: 1px solid var(--faint); }
+  .prow::before { left: 8px; } .prow::after { right: 8px; }
+  .prow.off, .prow.off b { color: var(--dim); } .prow.warn, .prow.warn b { color: var(--minor); }
+  .psmall { position: absolute; left: 0; right: 0; bottom: 14px; height: 52px; padding-top: 18px; box-sizing: border-box; border-top: 1px solid #173a46; display: flex; justify-content: space-between; font-size: 18px; color: var(--dim); }
+  .psmall div { display: flex; align-items: center; gap: 8px; } .psmall i { width: 10px; height: 30px; box-sizing: border-box; border: 1.5px solid var(--dim); border-radius: 2px; }
+  .psmall .on { color: var(--val); } .psmall .on i { background: var(--fg); border-color: var(--fg); } .psmall .bad { color: var(--minor); } .psmall .bad i { background: var(--minor); border-color: var(--minor); }
+  /* CMBT counts, GND tail bar */
+  .cms { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 216px; font-size: 14px; color: var(--dim); }
+  .cms b { display: block; font-size: 62px; line-height: 58px; font-weight: normal; color: var(--val); font-variant-numeric: tabular-nums; }
+  .tail { height: 74px; box-sizing: border-box; border: 1.5px solid var(--faint); padding: 0 16px; display: flex; justify-content: space-between; align-items: center; font-size: 18px; color: var(--dim); }
+  .tail b { font-size: 30px; font-weight: normal; color: var(--val); } .tail.good { border-color: var(--ok); } .tail.good b { color: var(--ok); }
+  .tail.amb, .tail.amb b { color: #000; } .tail.amb { background: var(--minor); border-color: var(--minor); }
   /* SHIP / CMBT */
   .ship { display: grid; grid-template-columns: 1fr 176px; }
-  .shd { display: block; width: 100%; height: 274px; }
+  .shd { display: block; width: 100%; height: 296px; }
   .shd text { font-size: 18px; fill: var(--val); font-variant-numeric: tabular-nums; }
-  .fld { font-size: 13px; color: var(--dim); height: 68px; line-height: 1.2; }
-  .fld b { display: block; font-size: 24px; font-weight: normal; color: var(--val); white-space: nowrap; }
-  .fld b.warn { color: var(--minor); } .fld b.sm { font-size: 18px; line-height: 29px; }
+  .fld { font-size: 14px; color: var(--dim); height: 88px; line-height: 1.2; padding-top: 6px; box-sizing: border-box; }
+  .fld b { display: block; font-size: 34px; font-weight: normal; color: var(--val); white-space: nowrap; }
+  .fld b.warn { color: var(--minor); } .fld b.sm { font-size: 24px; line-height: 41px; }
   .foot { display: grid; grid-template-columns: 1fr 176px; gap: 0 10px; padding-top: 12px; font-size: 13px; color: var(--dim); }
   .foot div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .foot b { display: block; font-size: 25px; font-weight: normal; color: var(--val); overflow: hidden; text-overflow: ellipsis; }
-  .thr { height: 52px; margin-bottom: 10px; box-sizing: border-box; border: 1px solid var(--faint); border-radius: 3px; text-align: center; font-size: 22px; color: var(--faint);
+  .foot b { display: block; font-size: 30px; font-weight: normal; color: var(--val); overflow: hidden; text-overflow: ellipsis; }
+  .thr { height: 84px; margin-bottom: 14px; box-sizing: border-box; border: 1px solid var(--faint); border-radius: 3px; text-align: center; font-size: 34px; color: var(--faint);
     display: flex; flex-direction: column; justify-content: center; line-height: 1.05; }
-  .thr small { font-size: 12px; } .thr.was { border-color: var(--minor); color: var(--minor); }
+  .thr small { font-size: 15px; } .thr.was { border-color: var(--minor); color: var(--minor); }
   .thr.now { border-color: var(--major); background: var(--major); color: #fff; }
-  .cmbt .shd { height: 206px; } .cmbt { padding-bottom: 4px; } .cmbt > div:last-child { padding-top: 46px; }
-  .guns div { display: flex; justify-content: space-between; border-bottom: 1px solid #173a46; font-size: 18px; color: var(--val); line-height: 33px; }
+  .ship.cmbt { grid-template-columns: 1fr 216px; } .cmbt .shd { height: 214px; } .cmbt { padding-bottom: 4px; } .cmbt > div:last-child { padding-top: 14px; }
+  .guns div { display: flex; justify-content: space-between; border-bottom: 1px solid #173a46; font-size: 20px; color: var(--val); line-height: 34px; }
   .guns .r { color: var(--fg); }
   .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .nums div { border: 1px solid var(--faint); padding: 7px 10px; font-size: 13px; color: var(--dim); line-height: 1.1; white-space: nowrap; }
@@ -226,7 +241,7 @@
   .nums .amb { border-color: var(--minor); } .nums .amb b { color: var(--minor); }
 
   /* ground under track (left MFD, pops up in LAND) */
-  .gnd svg { width: 100%; height: 300px; border: 1px solid var(--faint); box-sizing: border-box; display: block; margin-bottom: 10px; }
+  .gnd svg { width: 100%; height: 320px; border: 1px solid var(--faint); box-sizing: border-box; display: block; margin-bottom: 10px; }
 
   /* landing */
   .tape { position: relative; border: 1px solid var(--dim); }
@@ -617,57 +632,54 @@ const doorsAre = () => (V("doors.open_state") || "").replace(/^DOOR_OPEN_STATE_/
 const modeBtn = m => ({ label: m, lamp: true, lit: sid => (sv[sid].fltPin || st.flt.auto || "ATMO") === m,
   fn: sid => setScreen(sid, "fltPin", sv[sid].fltPin === m ? null : m) });
 
+const act = o => ({ ...o, lamp: "none" });
+const MASTER = { label: "MASTER", lamp: true, sub: () => (st.armed === "master" ? "PRESS AGAIN" : pw("powerplants") ? "ON" : "OFF"),
+  lit: () => pw("powerplants"), guarded: "master", action: "v_power_toggle" };
+const step = (label, sys, tap, hold) => act({ label, sub: () => "hold: " + hold, action: `v_engineering_assignment_${sys}_${tap}`,
+  hold: `v_engineering_assignment_${sys}_${hold}` });
+// off in flight = amber; shields and weapons are off by themselves in NAV mode, and some ships have none
+const flying = () => !!g("vehicle.state") && !V("flight.state.is_landed");
+const powerKey = (label, k, action, has) => ({ label, lamp: true, lit: () => pw(k), action,
+  bad: () => !pw(k) && flying() && (!has || (has() && !inNav())) });
+const POWER_ROW = {
+  15: powerKey("ENG", "engines", "v_power_toggle_thrusters"),
+  14: powerKey("SHD", "shield_generators", "v_power_toggle_shields", () => hasShields()),
+  13: powerKey("WPN", "weapons", "v_power_toggle_weapons", () => hasGuns()),
+  12: act({ label: "RESET", action: "v_engineering_assignment_reset" }),
+};
 const OSB = {
-  SHIP: {              // the switches sit on the same keys as on PWR
-    9: flag("ENG", () => pw("engines"), "v_power_toggle_thrusters"),
-    10: { label: "RESET", sub: () => "power", action: "v_engineering_assignment_reset" },
-    12: flag("SHD", () => pw("shield_generators"), "v_power_toggle_shields"),
-    16: { label: "MASTER", sub: () => (st.armed === "master" ? "PRESS AGAIN" : pw("powerplants") ? "ON" : "OFF"),
-          lit: () => pw("powerplants"), guarded: "master", action: "v_power_toggle" },
-    17: flag("WPN", () => pw("weapons"), "v_power_toggle_weapons"),
-  },
-  PWR: {
-    6: { label: "ENG +", action: "v_engineering_assignment_engine_increase" },
-    7: { label: "ENG −", action: "v_engineering_assignment_engine_decrease" },
-    8: { label: "ENG MAX", action: "v_engineering_assignment_engine_max" },
-    9: flag("ENG", () => pw("engines"), "v_power_toggle_thrusters"),
-    10: { label: "RESET", action: "v_engineering_assignment_reset" },
-    12: flag("SHD", () => pw("shield_generators"), "v_power_toggle_shields"),
-    13: { label: "SHD MAX", action: "v_engineering_assignment_shields_max" },
-    14: { label: "SHD +", action: "v_engineering_assignment_shields_increase" },
-    15: { label: "SHD −", action: "v_engineering_assignment_shields_decrease" },
-    16: { label: "MASTER", sub: () => (st.armed === "master" ? "PRESS AGAIN" : pw("powerplants") ? "ON" : "OFF"),
-          lit: () => pw("powerplants"), guarded: "master", action: "v_power_toggle" },
-    17: flag("WPN", () => pw("weapons"), "v_power_toggle_weapons"),
-    18: { label: "WPN MAX", action: "v_engineering_assignment_weapons_max" },
-    19: { label: "WPN −", action: "v_engineering_assignment_weapons_decrease" },
-    20: { label: "WPN +", action: "v_engineering_assignment_weapons_increase" },
+  // The systems pages. Bottom row: the ship's power, the same on every page (POWER_ROW). Sides: the page's own keys.
+  // A lamp = a switch with a state; keys that just do something have none.
+  SHIP: { 16: MASTER },
+  PWR: {                  // each row of the page sits between its − and + key; held down they go to min / max
+    19: step("WPN −", "weapons", "decrease", "min"), 7: step("WPN +", "weapons", "increase", "max"),
+    18: step("ENG −", "engine", "decrease", "min"), 8: step("ENG +", "engine", "increase", "max"),
+    17: step("SHD −", "shields", "decrease", "min"), 9: step("SHD +", "shields", "increase", "max"),
+    16: MASTER,
   },
   WPN: {
-    6: { label: "DECOY", sub: () => "LAUNCH", action: "v_weapon_countermeasure_decoy_launch" },
-    7: { label: "NOISE", sub: () => "LAUNCH", action: "v_weapon_countermeasure_noise_launch" },
-    20: { label: "GIMBAL", sub: () => (g("weapons.settings.gimbals_locked") ? "LOCKED" : "FREE"),
+    6: act({ label: "DECOY", sub: () => "LAUNCH", action: "v_weapon_countermeasure_decoy_launch" }),
+    7: act({ label: "NOISE", sub: () => "LAUNCH", action: "v_weapon_countermeasure_noise_launch" }),
+    8: act({ label: "CLEAR", sub: () => "HIT / MISL", fn: () => { al.last = {}; } }),
+    20: { label: "GIMBAL", lamp: true, sub: () => (g("weapons.settings.gimbals_locked") ? "LOCKED" : "FREE"),
           lit: () => !!g("weapons.settings.gimbals_locked"), action: "v_weapon_gimbals_state_toggle" },
-    8: { label: "CLEAR", sub: () => "HIT / MISL", fn: () => { al.last = {}; } },
-    12: flag("SHD", () => pw("shield_generators"), "v_power_toggle_shields"),
-    17: flag("WPN", () => pw("weapons"), "v_power_toggle_weapons"),
   },
   GND: {
-    20: { label: "SIZE", sub: () => `${tr.size()} · ${TERR_SIZES[tr.size()]} m`,
+    20: { label: "SIZE", lamp: "none", val: true, sub: () => `${tr.size()} · ${TERR_SIZES[tr.size()]} m`,
           fn: () => { const k = Object.keys(TERR_SIZES), c = tr.cls(); tr.sizes[c] = k[(k.indexOf(tr.size()) + 1) % k.length];
                       store.set("terrain.sizes", tr.sizes); } },
-    19: { label: "DIR", sub: () => (tr.dir === "REV" ? "REVERSE" : "FORWARD"), selFn: () => tr.dir === "REV",
+    19: { label: "DIR", lamp: "none", val: true, sub: () => (tr.dir === "REV" ? "REVERSE" : "FORWARD"), bad: () => tr.dir === "REV",
           fn: () => { tr.dir = tr.dir === "REV" ? "FWD" : "REV"; } },
-    18: { label: "RANGE", sub: () => TERR_RANGES[tr.range] + " m",
+    18: { label: "RANGE", lamp: "none", val: true, sub: () => TERR_RANGES[tr.range] + " m",
           fn: () => { tr.range = (tr.range + 1) % TERR_RANGES.length; store.set("terrain.range", tr.range); } },
-    17: { label: "CLEAR", sub: () => "trail", fn: () => { tr.pts = []; tr.edges = []; tr.lastG = null; } },
-    16: { label: "AUTO", sub: sid => (sv[sid].gndAuto ? "POP-UP ON" : "OFF"), lit: sid => sv[sid].gndAuto,
+    17: { label: "CLEAR", lamp: "none", sub: () => "trail", fn: () => { tr.pts = []; tr.edges = []; tr.lastG = null; } },
+    16: { label: "POP-UP", lamp: true, sub: sid => (sv[sid].gndAuto ? "ON" : "OFF"), lit: sid => sv[sid].gndAuto,
           fn: sid => setScreen(sid, "gndAuto", !sv[sid].gndAuto) },
-    10: { label: "BACK", sub: sid => (sv[sid].gndJumped ? "to " + (TAB_LABEL[sv[sid].gndPrev] || sv[sid].gndPrev) : ""),
+    10: { label: "BACK", lamp: "none", sub: sid => (sv[sid].gndJumped ? "to " + (TAB_LABEL[sv[sid].gndPrev] || sv[sid].gndPrev) : ""),
           fn: sid => { const w = sv[sid]; w.page = w.gndJumped ? w.gndPrev : w.home; w.gndJumped = false; w.gndDismissed = true; } },
   },
   BIO: {
-    15: { label: "AUTO", sub: sid => (sv[sid].bioAuto ? "ON FOOT → SUIT" : "OFF"), lit: sid => sv[sid].bioAuto,
+    16: { label: "POP-UP", lamp: true, sub: sid => (sv[sid].bioAuto ? "ON FOOT" : "OFF"), lit: sid => sv[sid].bioAuto,
           fn: sid => setScreen(sid, "bioAuto", !sv[sid].bioAuto) },
   },
   FLT: {
@@ -713,10 +725,12 @@ const OSB = {
     9: flag("WIND", () => !!(avail("ifcs_wind_compensation") || {}).e, "v_ifcs_wind_compensation_toggle"),
   },
   NAV: {
-    15: { label: "AUTO", sub: sid => (sv[sid].qtAuto ? "FLT → QT" : "OFF"), lit: sid => sv[sid].qtAuto,
+    15: { label: "AUTO", lamp: true, lit: sid => sv[sid].qtAuto,
           fn: sid => setScreen(sid, "qtAuto", !sv[sid].qtAuto) },
   },
 };
+
+for (const k in OSB.IFCS) OSB.IFCS[k].lamp = true;
 
 const annCls = s => {
   s = (s || "").replace("ANNUNCIATOR_STATE_", "").toLowerCase();
@@ -905,17 +919,18 @@ function coldView() {
     <div class="st${air ? " warn" : ""}">POWER OFF</div><small>MASTER · press twice to power up</small></div>`;
 }
 const COLD_KEYS = {
-  16: { label: "MASTER", sub: () => (st.armed === "master" ? "PRESS AGAIN" : cold.standby ? "STBY" : "OFF"), guarded: "master", action: "v_power_toggle" },
+  16: { ...MASTER, sub: () => (st.armed === "master" ? "PRESS AGAIN" : cold.standby ? "STBY" : "OFF"), lit: () => false },
 };
 
 const BODY = {
-  PWR() {
-    const sys = [["POWER PLANT", "powerplants"], ["ENGINES", "engines"], ["WEAPONS", "weapons"], ["SHIELD GEN", "shield_generators"],
-      ["SHIELD EMIT", "shield_emitters"], ["COOLERS", "coolers"], ["LIFE SUPPORT", "life_support"], ["GRAV GEN", "gravity_generators"],
-      ["SENSORS", "sensors"]];
-    return `<div class="title" style="margin-top:0">SYSTEMS · ${short(V("class_name"))}</div>
-      <div class="sys">${sys.map(([t, k]) => `<div class="${pw(k) ? "y" : "n"}"><span>${t}</span><i>${pw(k) ? "ON" : "OFF"}</i></div>`).join("")}</div>
-      <div class="note">Telemetry reports on/off only. +/−/MAX send keys with no level feedback.</div>`;
+  PWR(sid) {
+    const bz = bezelOf(scr(sid)), y = k => osbPoint(k, bz)[1] - 192;                  // rows sit between their keys
+    const row = (k, name, on, sick) => `<div class="prow ${on ? "" : sick ? "warn" : "off"}" style="top:${y(k)}px"><b>${name}</b><span>${on ? "ON" : "OFF"}</span></div>`;
+    const small = [["PLANT", "powerplants"], ["COOL", "coolers"], ["LIFE", "life_support"], ["SENS", "sensors"], ["EMIT", "shield_emitters"]];
+    const fine = k => k === "shield_emitters" && (!pw("shield_generators") || !hasShields());      // off along with the shields
+    return row(7, "WEAPONS", pw("weapons"), POWER_ROW[13].bad()) + row(8, "ENGINES", pw("engines"), POWER_ROW[15].bad())
+      + row(9, "SHIELDS", pw("shield_generators"), POWER_ROW[14].bad())
+      + `<div class="psmall">${small.map(([t, k]) => `<div class="${pw(k) ? "on" : fine(k) || !flying() ? "" : "bad"}"><i></i>${t}</div>`).join("")}</div>`;
   },
   SHIP() {
     // gravity generators never read "on" in any recording, so they'd be a permanent false alarm here (PWR still lists them)
@@ -923,16 +938,15 @@ const BODY = {
                     coolers: "COOL", life_support: "LIFE", sensors: "SENS" };
     const off = Object.keys(names).filter(k => !pw(k)).filter(k => !(k === "shield_emitters" && !pw("shield_generators"))
       && !(k === "weapons" && !hasGuns()) && !(k === "shield_generators" && !hasShields()));
-    const mode = (V("master_mode.mode") || "").replace("VEHICLE_MASTER_MODE_", ""), door = V("doors.open_state") || "";
+    const mode = (V("master_mode.mode") || "").replace("VEHICLE_MASTER_MODE_", "");
     const gmax = gp.peak, at = placeNow(), r = qtRange();
     const field = (t, v, cls) => `<div class="fld">${t}<b class="${cls || ""}">${v}</b></div>`;
     const expected = inNav() && off.every(k => k === "weapons" || k === "shield_generators");
-    const doorTxt = door.replace("DOOR_OPEN_STATE_", "").replace(/^OPENED$/, "OPEN");
     return `<div class="ship"><div>${shieldPlot()}</div><div>${
       field("SYSTEMS", !off.length ? "ALL ON" : off.length > 3 ? off.length + " OFF" : off.map(k => names[k]).join(" ") + " OFF",
             (off.length && !expected && !V("flight.state.is_landed") ? "warn" : "") + (off.length > 1 && off.length < 4 ? " sm" : ""))}${
       field("MODE", { NAVIGATION: "NAV", SCM: "SCM", STEALTH: "STEALTH" }[mode] || "—")}${
-      field("PEAK G", gmax ? gmax.toFixed(1) : "—")}${field("DOORS", doorTxt || "—", doorTxt === "OPEN" && !V("flight.state.is_landed") ? "warn" : "")}</div></div>
+      field("PEAK G", gmax ? gmax.toFixed(1) : "—")}</div></div>
       <div class="foot rule"><div>HERE<b>${esc(at[at.length - 1] || "—")}</b>${esc(at.length > 1 ? at[at.length - 2] : "")}${
         g("actor.state.location.armistice_zone") ? " · ARMISTICE" : ""}</div>
       <div>QT RANGE (EST)<b>${r == null ? "—" : (r < 100 ? r.toFixed(1) : Math.round(r)) + " Gm"}</b>${r == null ? "after your next jump" : "from past jumps"}</div></div>`;
@@ -949,8 +963,7 @@ const BODY = {
     const cmv = t => { const c = cm.find(x => x.type === "COUNTERMEASURE_TYPE_" + t); return c && c.amount != null ? c.amount : c && !turret ? 0 : "—"; };
     return `<div class="ship cmbt"><div>${shieldPlot()}</div><div>${threat("hit", "HIT")}${threat("misl", "MISSILE")}</div></div>
       <div class="guns">${rows || `<div><span class="off">no weapons on this seat</span></div>`}</div>
-      <div class="nums" style="position:absolute;left:0;right:0;bottom:0"><div>DECOY<b>${cmv("DECOY")}</b></div><div>NOISE<b>${cmv("NOISE")}</b></div>
-        <div>GIMBALS<b class="sm">${g("weapons.settings.gimbals_locked") ? "LOCKED" : "FREE"}</b></div></div>`;
+      <div class="cms"><div>DECOY<b>${cmv("DECOY")}</b></div><div>NOISE<b>${cmv("NOISE")}</b></div></div>`;
   },
   BIO() {
     const vt = g("actor.vitals") || {}, as = g("actor.state") || {}, env = g("actor.environment") || {};
@@ -986,7 +999,7 @@ const BODY = {
   },
   GND() {
     const L = TERR_SIZES[tr.size()], R = TERR_RANGES[tr.range], rev = tr.dir === "REV", s = tr.status();
-    const hNow = tr.hNow, d0 = tr.dist, W = 456, H = 300;
+    const hNow = tr.hNow, d0 = tr.dist, W = 456, H = 320;
     const xr = rev ? W * 0.2 : W * 0.8;                     // where the radar point sits; trail goes behind the tail (FWD) or ahead (REV)
     const px = W * 0.8 / R;
     const xOf = back => (rev ? xr + back * px : xr - back * px);
@@ -1023,18 +1036,22 @@ const BODY = {
     const bx = nose - sx * barb * Math.sin(ba), by = yb - barb * Math.cos(ba);
     const ship = hNow == null ? "" : `<path d="M${tail},${yb - fin} L${tail},${yb} L${nose},${yb} L${bx},${by}" fill="none" stroke="#e6efe8" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
       <line x1="${tail}" x2="${tail}" y1="${yb - 30}" y2="${H - 18}" stroke="var(--minor)" stroke-dasharray="3 3"/>
-      <text x="${tail - sx * 4}" y="${Math.max(24, yb - 34)}" fill="var(--minor)" font-size="11" text-anchor="${rev ? "start" : "end"}">TAIL</text>
+      <text x="${tail - sx * 4}" y="${Math.max(24, yb - 34)}" fill="var(--minor)" font-size="13" text-anchor="${rev ? "start" : "end"}">TAIL</text>
       <circle cx="${xr}" cy="${yb}" r="4" fill="var(--ok)"/>
       <line x1="${xr}" x2="${xr}" y1="${yb + 4}" y2="${yOf(0)}" stroke="var(--ok)" stroke-width="1" stroke-dasharray="2 3"/>
-      <circle cx="${xr}" cy="${yOf(0)}" r="3" fill="var(--ok)"/>`;
+      <circle cx="${xr}" cy="${yOf(0)}" r="3" fill="var(--ok)"/>
+      <text x="${xr + (rev ? -9 : 9)}" y="${Math.min(H - 24, Math.max(30, (yb + yOf(0)) / 2 + 8))}" fill="var(--val)" stroke="#000" stroke-width="5" paint-order="stroke" font-size="22" text-anchor="${rev ? "end" : "start"}">${hNow < 100 ? hNow.toFixed(1) : Math.round(hNow)} m</text>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}">${grid}<path d="${line}" fill="none" stroke="var(--fg)" stroke-width="2.5"/>${edges}${ship}
       <text x="${rev ? W - 6 : 30}" y="14" fill="var(--dim)" font-size="11" text-anchor="${rev ? "end" : "start"}">${rev ? "NOW → PASSED (AHEAD OF NOSE)" : "BEHIND ← NOW"}</text>
-      ${edgeTxt}${s.note ? `<text x="${rev ? 6 : W - 6}" y="14" fill="var(--minor)" font-size="13" text-anchor="${rev ? "start" : "end"}">${s.note}</text>` : ""}
+      ${edgeTxt}
       ${hNow == null ? `<text x="${W / 2}" y="${H / 2}" fill="var(--minor)" font-size="20" text-anchor="middle">NO RADAR</text>` : ""}</svg>`;
-    return `<div class="gnd">${svg}<div class="nums">
-        <div>HEIGHT<b class="${hNow >= 1000 ? "sm" : ""}">${hNow == null ? "—" : hNow < 100 ? hNow.toFixed(1) : Math.round(hNow)}${hNow == null ? "" : ` <span style="font-size:17px">m</span>`}</b></div>
-        <div>V/S<b>${(+V("flight.instruments.vertical_speed_indicator") || 0).toFixed(1)}</b></div>
-        <div class="${s.cls}">TAIL · ${L} m<b class="${s.text.length > 6 ? "sm" : ""}">${s.text}</b></div></div></div>`;
+    // one bar for the tail: the word, and what's behind it
+    const down = !!V("flight.state.is_landed"), left = /^CLEAR IN (.+)/.exec(s.text);
+    const [cls, word, why] = hNow == null ? ["", "NO RADAR", ""] : left ? ["amb", "TAIL OVER EDGE", left[1] + " to go"]
+      : s.text === "CLEAR" ? ["good", "TAIL CLEAR", `edge ${Math.round(s.edge)} m behind`]
+      : s.text === "NO EDGE" ? ["", down ? "ON THE GROUND" : "NO EDGE", down ? "" : "none passed yet"]
+      : s.text === "STALE" ? ["amb", "TAIL UNKNOWN", "turned since the edge"] : ["amb", "REVERSE", "no radar under the tail"];
+    return `<div class="gnd">${svg}<div class="tail ${cls}"><b>${word}</b><span>${why}</span></div></div>`;
   },
   IFCS() {
     const rows = [["COUPLED", "ifcs_coupled"], ["ESP", "ifcs_esp"], ["G-SAFE", "ifcs_g_safe"], ["CRUISE", "ifcs_cruise_mode"],
@@ -2092,48 +2109,45 @@ st.toolsMin = TOOLS_DEFAULT_MIN;               // last countdown time picked (UP
 const toolsClose = sid => { sv[sid].tools = false; };
 const toolsUse = sid => { sv[sid].toolsT = performance.now(); };
 const TOOLS_KEY = {                            // the closed popup: one key on every page of the set
-  label: "TOOLS",
-  sub: () => {
-    const t = timerOf(TOOLS_SW), f = timerOf("flight");
-    if (msgShown() === "landing") return "▸ landing";
-    if (t && t.running && t.target) return "▼ " + countdown(t).text;
-    if (t && t.running) return "TMR " + fmtT(t.elapsed);
-    if (f && f.elapsed != null) return "FLT " + fmtT(f.elapsed);
-    return "";
+  label: "TOOLS", lamp: true,
+  labelFn: () => {                             // a running timer takes the label's place (the flight time is in the popup)
+    const t = timerOf(TOOLS_SW);
+    if (msgShown() === "landing") return "LANDING";
+    return t && t.running ? (t.target ? "▼ " + countdown(t).text : fmtT(t.elapsed)) : "TOOLS";
   },
-  lit: () => { const t = timerOf(TOOLS_SW), f = timerOf("flight"); return !!((t && t.running) || (f && f.running)); },
+  lit: () => { const t = timerOf(TOOLS_SW); return !!(t && t.running) || msgShown() === "landing"; },
   // opens what the message line is telling, else the tools
   fn: sid => { sv[sid].tools = msgShown() === "landing" ? "landing" : "tools"; sv[sid].landAt = 0; toolsUse(sid); },
   zero: () => { const t = timerOf(TOOLS_SW); return !!(t && t.running && t.target && t.elapsed >= t.target); },
 };
 const TOOLS_KEYS = {                           // the open popup: right column = its rows, bottom row = the timer
-  6: { label: "PWR OFF", sub: () => powerOffLook().toUpperCase(), naFn: () => !(hubSt && hubSt.power_off_look),
+  6: { label: "PWR OFF", lamp: "none", val: true, sub: () => powerOffLook().toUpperCase(), naFn: () => !(hubSt && hubSt.power_off_look),
        fn: sid => { toolsUse(sid); ws && ws.readyState === 1 && ws.send(JSON.stringify({ op: "set", var: "hub.power_off_look",
                                                                                      value: powerOffLook() === "dark" ? "lit" : "dark" })); } },
-  7: { label: "TMR +", fn: sid => { toolsUse(sid); send(toolsStep(+1), sid); },
+  7: { label: "TMR +", lamp: "none", fn: sid => { toolsUse(sid); send(toolsStep(+1), sid); },
        naFn: () => { const t = timerOf(TOOLS_SW); return !t || (t.target || 0) >= TOOLS_STEPS[TOOLS_STEPS.length - 1] * 60; } },
-  8: { label: "TMR −", fn: sid => { toolsUse(sid); send(toolsStep(-1), sid); },
+  8: { label: "TMR −", lamp: "none", fn: sid => { toolsUse(sid); send(toolsStep(-1), sid); },
        naFn: () => { const t = timerOf(TOOLS_SW); return !t || !t.target; } },
-  9: { label: "OPEN", sub: () => "landing", naFn: () => !lands.length,
+  9: { label: "OPEN", lamp: "none", sub: () => "landing", naFn: () => !lands.length,
        fn: sid => { toolsUse(sid); sv[sid].tools = "landing"; sv[sid].landAt = 0; } },
-  10: { label: "SHOW", sub: () => landMode().toUpperCase(), naFn: () => !(hubSt && hubSt.landing_message),
+  10: { label: "SHOW", lamp: "none", val: true, sub: () => landMode().toUpperCase(), naFn: () => !(hubSt && hubSt.landing_message),
         fn: sid => { toolsUse(sid); const i = LAND_MODES.indexOf(landMode());
                      ws && ws.readyState === 1 && ws.send(JSON.stringify({ op: "set", var: "hub.landing_message", value: LAND_MODES[(i + 1) % LAND_MODES.length] })); } },
-  11: { label: "CLOSE", sel: true, fn: toolsClose },
-  13: { label: "UP/DN", sub: () => { const t = timerOf(TOOLS_SW); return t && t.target ? "DOWN" : "UP"; },
+  11: { label: "CLOSE", lamp: "none", fn: toolsClose },
+  13: { lamp: "none", labelFn: () => { const t = timerOf(TOOLS_SW); return t && t.target ? "DOWN" : "UP"; },
         fn: sid => { toolsUse(sid); const t = timerOf(TOOLS_SW);
                      t && send(`hub:${TOOLS_SW}.target@${t.target ? 0 : st.toolsMin * 60}`, sid); } },
-  14: { label: "RESET", fn: sid => { toolsUse(sid); send(`hub:${TOOLS_SW}.reset`, sid); } },
-  15: { label: "START", sub: () => { const t = timerOf(TOOLS_SW); return t && !t.running && t.elapsed > 0 ? "resume" : ""; },
+  14: { label: "RESET", lamp: "none", fn: sid => { toolsUse(sid); send(`hub:${TOOLS_SW}.reset`, sid); } },
+  15: { label: "START", lamp: true,
         lit: () => { const t = timerOf(TOOLS_SW); return !!(t && t.running); },
         labelFn: () => { const t = timerOf(TOOLS_SW); return t && t.running ? "STOP" : "START"; },
         fn: sid => { toolsUse(sid); send(`hub:${TOOLS_SW}.toggle`, sid); } },
 };
 const LAND_KEYS = {                            // the open landing card
-  11: { label: "CLOSE", sel: true, fn: toolsClose },
-  13: { label: "TOOLS", fn: sid => { toolsUse(sid); sv[sid].tools = "tools"; } },
-  14: { label: "NEWER", naFn: sid => !(sv[sid].landAt > 0), fn: sid => { toolsUse(sid); sv[sid].landAt--; } },
-  15: { label: "OLDER", naFn: sid => (sv[sid].landAt || 0) >= lands.length - 1, fn: sid => { toolsUse(sid); sv[sid].landAt = (sv[sid].landAt || 0) + 1; } },
+  11: { label: "CLOSE", lamp: "none", fn: toolsClose },
+  13: { label: "TOOLS", lamp: "none", fn: sid => { toolsUse(sid); sv[sid].tools = "tools"; } },
+  14: { label: "NEWER", lamp: "none", naFn: sid => !(sv[sid].landAt > 0), fn: sid => { toolsUse(sid); sv[sid].landAt--; } },
+  15: { label: "OLDER", lamp: "none", naFn: sid => (sv[sid].landAt || 0) >= lands.length - 1, fn: sid => { toolsUse(sid); sv[sid].landAt = (sv[sid].landAt || 0) + 1; } },
 };
 
 // ===== messages: landings and timers =====
@@ -2211,25 +2225,19 @@ function toolsPanel(sid) {                     // rows line up with their keys o
   const t = timerOf(TOOLS_SW), f = timerOf("flight");
   if (!t) return `<div class="tools"><div class="hd">PILOT TOOLS</div><div class="tmsg">${
     link === "nobridge" ? "NO LINK<small>the app / bridge is not running</small>" : "NO TIMERS<small>this hub doesn't send timers — update the app</small>"}</div></div>`;
-  const fl = f && f.elapsed != null
-    ? `<b class="big ${f.running ? "ok" : ""}">${fmtT(f.elapsed)}</b><span>${f.running ? "since take-off" : "last flight"}</span>`
-    : `<b class="big none">–:––</b><span>no flight yet · starts on take-off</span>`;
-  const setBy = hasRocker(sid, "BR") ? "rocker" : "TMR + / −";
+  const setBy = hasRocker(sid, "BR") ? "rocker" : "TMR + / −", did = t.running ? "running" : t.elapsed > 0 ? "stopped" : "ready";
   let tm;
   if (t.target) {
     const c = countdown(t);
-    tm = `<b class="big ${c.cls}">${c.text}</b><div class="bar ${c.cls}"><i style="width:${(c.frac * 100).toFixed(1)}%"></i></div>
-          <span>COUNTDOWN ${fmtT(t.target)} · ${t.running ? "running" : t.elapsed > 0 ? "stopped" : "ready"} · ${setBy} sets it</span>`;
-  } else {
-    tm = `<b class="big">${fmtT(t.elapsed)}</b><span>COUNT UP · ${t.running ? "running" : t.elapsed > 0 ? "stopped" : "ready"} · ${setBy} up for a countdown</span>`;
-  }
-  const x = lands[0], how = { line: "one line, then it's gone", card: "opens the landing card", off: "nothing after a landing" }[landMode()];
+    tm = `<span>counting down from ${fmtT(t.target)} · ${did}</span><b class="big ${c.cls}">${c.text}</b><div class="bar ${c.cls}"><i style="width:${(c.frac * 100).toFixed(1)}%"></i></div>`;
+  } else tm = `<span>counting up · ${did} · ${setBy} for a countdown</span><b class="big">${fmtT(t.elapsed)}</b><div class="bar none"></div>`;
+  const x = lands[0], how = { line: "ONE LINE", card: "OPENS THE CARD", off: "NOTHING" }[landMode()];
   return `<div class="tools">
-    <div class="row" style="top:12px"><em>FLIGHT · AUTO</em>${fl}</div>
-    <div class="row" style="top:${(Math.max(80, y(8) - 58)).toFixed(0)}px"><em>TIMER</em>${tm}</div>
-    <div class="row" style="top:${(y(9) - 26).toFixed(0)}px"><em>LAST LANDING</em><span>${
-      x ? `<span style="color:var(--val)">${gradeTag(x)} · ${x.sink.toFixed(1)} m/s</span>${x.place ? " · " + esc(x.place) : ""}` : "none yet"}</span></div>
-    <div class="row" style="top:${(y(10) - 26).toFixed(0)}px;border:0"><em>AFTER A LANDING</em><span>${landMode().toUpperCase()} · ${how}</span></div>
+    <div class="tmr"><em>TIMER</em>${tm}<div class="flt"><em>FLIGHT TIME</em><b class="${f && f.running ? "ok" : ""}">${
+      f && f.elapsed != null ? fmtT(f.elapsed) : "—"}</b></div></div>
+    <div class="row" style="top:${(y(9) - 42).toFixed(0)}px"><em>LAST LANDING</em>${
+      x ? `<div class="ll">${x.final ? gradeTag(x) : ""}<span>${x.sink.toFixed(1)} m/s sink · ${x.drift.toFixed(1)} m/s drift<br>${esc(x.place || "")}</span></div>` : "<b>none yet</b>"}</div>
+    <div class="row" style="top:${(y(10) - 44).toFixed(0)}px;border:0"><em>AFTER A LANDING</em><b>${how}</b></div>
   </div>`;
 }
 
@@ -2266,7 +2274,7 @@ const osbsOf = sid => {
   const page = sv[sid].page, map = OSB[page] || {}, o = [];
   setOf(sid).tabs.forEach((nm, i) => (o[i + 1] = nm && { label: TAB_LABEL[nm] || nm, sel: page === nm, tab: nm }));
   const dark = isCold(sid);
-  for (let k = 6; k <= 20; k++) o[k] = (dark ? (cold.foot ? null : COLD_KEYS[k]) : map[k]) || null;
+  for (let k = 6; k <= 20; k++) o[k] = (dark ? (cold.foot ? null : COLD_KEYS[k]) : map[k] || (setOf(sid).frame && page !== "BIO" && POWER_ROW[k])) || null;
   if (dark) for (let k = 1; k <= 5; k++) if (o[k]) o[k] = { ...o[k], dark: true };
   if (toolsOn(sid)) {
     if (sv[sid].tools) {                         // the popup's keys replace the page's
@@ -2291,14 +2299,15 @@ function drawScreen(sid) {
   let html = "";
   for (let k = 1; k <= 20; k++) {
     const o = osbs[k], [cls, sty] = osbPlace(k, bz);
-    if (!o) { html += `<div class="osb ${cls} na" style="${sty}" data-k="${k}">${isCold(sid) ? "" : "—"}</div>`; continue; }
+    if (!o) { html += `<div class="osb ${cls} na" style="${sty}" data-k="${k}"></div>`; continue; }
     const lit = o.lit && o.lit(sid), sub = o.sub ? o.sub(sid) : "", label = o.labelFn ? o.labelFn(sid) : o.label;
     const state = o.na || (o.naFn && o.naFn(sid)) ? "na" : o.sel || (o.selFn && o.selFn(sid)) ? "sel"
       : st.armed && st.armed === o.guarded ? "armed" : lit ? "on" : "";
     const zero = o.zero && o.zero() ? " zero" : "";
-    if (o.lamp && state !== "armed" && state !== "na") {
+    if (o.lamp && state !== "armed") {
       const c = o.bad && o.bad() ? "bad" : lit ? "lon" : o.white && o.white() ? "white" : "";
-      html += `<div class="osb ${cls} lmp ${c}" style="${sty}" data-k="${k}">${cls === "bot" ? label : ""}<i class="lp"></i>${cls === "bot" ? "" : label}${sub ? `<small>${sub}</small>` : ""}</div>`;
+      const more = (state === "na" ? " na" : "") + (o.val ? " val" : "") + (o.dark ? " dark" : "");
+      html += `<div class="osb ${cls} lmp ${c}${more}" style="${sty}" data-k="${k}">${cls === "bot" ? label : ""}${o.lamp === "none" ? "" : '<i class="lp"></i>'}${cls === "bot" ? "" : label}${sub ? `<small>${sub}</small>` : ""}</div>`;
       continue;
     }
     html += `<div class="osb ${cls} ${state}${zero}${o.dark ? " dark" : ""}" style="${sty}" data-k="${k}">${label}${sub ? `<small>${sub}</small>` : ""}</div>`;
@@ -2320,6 +2329,16 @@ function draw() {
 
 // ===== input: OSB press (Cougar or mouse) =====
 const flashes = {};                                      // "screen:osb" -> time pressed
+// Keys with a second action when held (power - / +: a tap is one step, sent at once; held on, all the way to min / max).
+const HOLD_KEY_MS = 600, holds = {}, mouse = { key: null };
+function tickHolds() {
+  for (const id in holds) {
+    const [sid, k] = id.split(":"), h = holds[id];
+    if (!held[sid].has(+k) && mouse.key !== id) delete holds[id];
+    else if (performance.now() - h.t >= HOLD_KEY_MS) { delete holds[id]; send(h.action, sid); }
+  }
+}
+for (const e of ["pointerup", "pointercancel", "blur"]) addEventListener(e, () => (mouse.key = null));
 function press(sid, k) {
   const o = osbsOf(sid)[k], w = sv[sid];
   flashes[sid + ":" + k] = performance.now();
@@ -2336,13 +2355,14 @@ function press(sid, k) {
     st.armed = o.guarded; clearTimeout(press.t); press.t = setTimeout(() => (st.armed = null), 3000); return;
   }
   st.armed = null;
+  if (o.hold) holds[sid + ":" + k] = { t: performance.now(), action: o.hold };       // kept down: tickHolds sends the second action
   send(typeof o.action === "function" ? o.action() : o.action, sid);
 }
 // pointerdown, not click: the panel redraws ~15x/s and replaces the buttons, so a click (press and release on the
 // same element) almost never survives. Acting on press also suits a cockpit button and works for mouse, pen and touch.
 for (const s of SCREENS) box(s.id).addEventListener("pointerdown", e => {
   if (e.button !== 0 || ADJUST) return;           // primary button / touch / pen only; adjust mode has its own
-  const t = e.target.closest(".osb"); t && press(s.id, +t.dataset.k);
+  const t = e.target.closest(".osb"); if (t) { mouse.key = s.id + ":" + t.dataset.k; press(s.id, +t.dataset.k); }
 });
 
 // Button units: a screen takes the unit whose gamepad id contains its "device" text (default: the Cougars' USB
@@ -2403,7 +2423,7 @@ function pollPads() {
     }
   }
 }
-setInterval(pollPads, 10);   // timer, so it keeps working while SC has focus
+setInterval(() => { pollPads(); tickHolds(); }, 10);   // timer, so it keeps working while SC has focus
 
 // ===== adjust mode =====
 // Everything is shown inside the squares: on a bezel rig nothing else is visible. MFD buttons don't act here;
