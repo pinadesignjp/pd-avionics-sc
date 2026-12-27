@@ -267,9 +267,37 @@ What works where:
   itself. Nothing to install or remap.
 - **Any spare monitor**: no MFD hardware needed; click the buttons with the mouse. **Adjust** places the MFDs
   anywhere on it (e.g. **V** for the bottom edge, **H** to keep them together).
+- **An Android phone or tablet**, over its USB cable: see below.
 
 The windows are Chrome or Edge in kiosk mode, each with its own browser profile (Setup → **Browser folder**).
 MFD buttons are read while the game has focus. The layout lives in `%APPDATA%\SC Telemetry\cockpit-layout.json`.
+
+### Android phone or tablet over USB
+
+An old phone makes a small MFD. It opens the MFD page in its own browser, so touching it doesn't take the focus
+away from the game. No root needed, nothing to install on the phone except a browser that isn't too old (Chrome 87 or newer, or
+Firefox; from 105, Chrome draws the QT page as intended).
+
+Once:
+
+1. On the phone: **Settings > About phone**, tap **Build number** seven times, then turn on **USB debugging** in
+   **Developer options**. Turn it off again when you no longer use the phone as an MFD.
+2. On the PC: install Google's platform tools. In a normal PowerShell window (not as administrator):
+   `winget install --id Google.PlatformTools`, then open a new window.
+
+Each time:
+
+1. Plug the phone in, press **START** (or **DEMO**), and run `adb reverse tcp:8765 tcp:8765`. The first time, the phone
+   asks whether to allow the PC: **Allow**. (`adb devices` lists the phone when it's connected.) Unplugging ends
+   it, so run it again after that.
+2. In the phone's browser open one of these, with `http`, not `https`:
+   - `http://localhost:8765/mfd/?screens=flight`
+   - `http://localhost:8765/mfd/?screens=systems`
+   - `http://localhost:8765/mfd/?screens=systems,flight` (both, phone sideways)
+3. The button at the top right makes it fullscreen and keeps the screen on.
+
+Two phones: `adb devices` shows their ids, then `adb -s ID reverse tcp:8765 tcp:8765` for each. Wifi isn't
+supported yet. Don't leave an old phone charging unattended, and stop using one whose battery is swelling.
 
 ## Black box and logbook
 

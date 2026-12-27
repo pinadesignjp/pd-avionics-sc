@@ -27,6 +27,8 @@ else, please go through [docs/testing-mfd-units.md](docs/testing-mfd-units.md).
 - Voice: approach and land — do the height callouts match? Any SINK RATE / CHECK GEAR when there shouldn't be?
 - Cockpit MFDs: do the pages switch by themselves at the right moments (LAND and GND on approach, QT when you calibrate; SUIT on foot if you
   switched it on in TOOLS > PAGES)?
+- Phone or tablet as an MFD (README, "Android phone or tablet over USB"): is the text readable, do you hit the right key, does
+  fullscreen work and the screen stay on? Tell us the phone, its Android version and the browser.
 - PWR page: tap − / + for one step, hold for min / max. Does each one reach the ship?
 - Stream Deck: the QT status key through a quantum jump and a jump point.
 - A key or style you wish existed.
