@@ -90,6 +90,7 @@ HOME_URL = "https://github.com/pinadesignjp/pd-avionics-sc"
 
 clients = set()
 panels = set()                     # Stream Deck settings panels (catalog only, no frames)
+behind = set()                     # pages that stopped reading: skipped until they catch up (send_pages)
 turned_away = set()                # Stream Deck plugins closed because the module is off (no disconnect line)
 config = {"dry": False, "binds": {}, "passphrase": "", "deck": True, "deck_refused": False}
 press_lock = None                  # asyncio.Lock, made in run(): one keypress sequence at a time
@@ -512,14 +513,48 @@ async def timer_loop():
                 player.play(callouts.TIMER_DONE)          # no sound for it, or muted: stays silent
 
 
+SEND_WAIT_S = 0.1                  # a page that takes longer than this to read a message is left behind
+
+
+async def send_pages(data):
+    """Send to every open page. A page that stops reading (a phone gone to sleep) must not hold up the others: its
+    send is left to finish on its own, and the page gets nothing new until it has."""
+    sends = {}
+    for ws in list(clients):
+        if ws not in behind:
+            sends[ws] = asyncio.ensure_future(ws.send(data))
+    if not sends:
+        return
+    await asyncio.wait(sends.values(), timeout=SEND_WAIT_S)
+    for ws, sending in sends.items():
+        if not sending.done():
+            if ws not in behind:
+                behind.add(ws)
+                log("a page stopped reading (phone asleep?) - carrying on without it until it's back")
+                asyncio.ensure_future(catch_up(ws, sending))
+        elif sending.cancelled() or sending.exception() is not None:       # closed
+            clients.discard(ws)
+
+
+async def catch_up(ws, sending):
+    """The page reads again: send what it missed that the next frame doesn't bring. Closed instead: forget it."""
+    try:
+        await sending
+        behind.discard(ws)
+        await ws.send(json.dumps(latest))
+        await ws.send(landings_message())
+        if direct["pads"] is not None:
+            await ws.send(pads_message())
+        log("the page is reading again")
+    except Exception:
+        behind.discard(ws)
+        clients.discard(ws)
+
+
 async def push_hub():
     """Send pages the hub section right away (a press changed something), even with no frames coming in."""
     data = json.dumps({"hub": hub_state()}, separators=(",", ":"))
-    for ws in list(clients):
-        try:
-            await ws.send(data)
-        except Exception:
-            pass
+    await send_pages(data)
 
 
 def landings_message():
@@ -529,11 +564,7 @@ def landings_message():
 async def push_landings():
     """The landing list, only when it changed: the curves are too big to go along with every frame."""
     data = landings_message()
-    for ws in list(clients):
-        try:
-            await ws.send(data)
-        except Exception:
-            pass
+    await send_pages(data)
 
 
 def pads_message():
@@ -557,11 +588,7 @@ async def push_pads():
     if direct["pads"] is None:
         return
     data = pads_message()
-    for ws in list(clients):
-        try:
-            await ws.send(data)
-        except Exception:
-            pass
+    await send_pages(data)
 
 
 async def set_muted(muted):
@@ -639,15 +666,7 @@ async def broadcast(message):
     latest = message
     hub["game"] = message.get("status")
     if clients:
-        data = json.dumps(message, separators=(",", ":"))
-        dead = []
-        for ws in clients:
-            try:
-                await ws.send(data)
-            except Exception:
-                dead.append(ws)
-        for ws in dead:
-            clients.discard(ws)
+        await send_pages(json.dumps(message, separators=(",", ":")))
     if config["deck"]:
         await deck.update(message)          # Stream Decks get rendered key faces, not frames
 
@@ -1518,7 +1537,7 @@ def _reset():
     global press_lock, latest
     press_lock = asyncio.Lock()
     latest = {"status": "starting"}
-    clients.clear(); panels.clear(); last_press.clear(); origins.clear(); refused_logged.clear()
+    clients.clear(); panels.clear(); behind.clear(); last_press.clear(); origins.clear(); refused_logged.clear()
     stats.update(frames=0, since=time.time(), total=0)
     clock.flight = timers.FlightTimer()            # demo and game flights don't mix
     landing["watch"] = landings.LandingWatch()
