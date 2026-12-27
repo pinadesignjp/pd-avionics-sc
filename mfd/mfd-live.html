@@ -1468,7 +1468,7 @@ const QT_SEQ = {
 const QT_UNIT = { SPOOL: "spool", COOL: "spool", CALIB: "cal" };
 // CSR's commercial nav computer up front; NAVAC (the owner's lore: a quiet analysis layer behind it) only in the footer
 const QT_FOOT = { TRAVEL: "TELEMETRY ACTIVE", DROP: "ANALYSIS ACTIVE", COOL: "DATASET QUEUED", LOST: "DEVIATION RECORDED" };
-const QT_EXIT_S = 5;                           // last seconds of a jump of 10 s or more: countdown amber, "exit vector armed"
+const QT_EXIT_S = 10, QT_EXIT_MIN_S = 15;      // last seconds of a jump of 15 s or more: countdown amber, "exit vector armed"
 const qlines = { key: "", at: [], res: [] };   // when each line of the current sequence appeared / resolved
 const QT_TITLE = { SPOOL: "SPOOLING", READY: "READY", CALIB: "CALIBRATING", ALIGN: "ALIGNING", TRAVEL: "IN QUANTUM",
                    DROP: "QT DROP", COOL: "COOLDOWN", OFF: "NAV OFF" };
@@ -1586,7 +1586,7 @@ function qtLog(ph, now) {
   const key = sq + ":" + t0;
   if (qlines.key !== key) { qlines.key = key; qlines.at = []; qlines.res = []; }
   const here = qtHere() || "—", dest = (qt.jump && qt.jump.dest) || V("quantum_travel.destination.display_name") || "";
-  const exitArmed = ph === "TRAVEL" && qt.jump && qt.jump.eta0 >= 10 && eta != null && eta < QT_EXIT_S;
+  const exitArmed = ph === "TRAVEL" && qt.jump && qt.jump.eta0 >= QT_EXIT_MIN_S && eta != null && eta < QT_EXIT_S;
   const L = qt.last, vari = !L ? "" : L.lost ? "TRANSIT · INCOMPLETE"
     : L.vari == null ? "TRANSIT RECORDED · INSUFFICIENT DATA" : `TRANSIT RECORDED · Δ ${L.vari >= 0 ? "+" : ""}${L.vari.toFixed(1)}%`;
   const arr = !L ? "ARRIVED · " + here : (L.lost ? "STOPPED · " : "ARRIVED · ") + L.dest;
@@ -1634,7 +1634,7 @@ function qtPage(sid) {
   const auto = sid && sv[sid].navAuto ? " · AUTO" : "";
   const hdr = `<div class="qhdr"><span>QT${auto}</span><span class="loc">${esc(h.join(" › "))}${arm ? '<span class="arm">ARMISTICE</span>' : ""}</span></div>`;
   const pt = now - qt.since, etaNow = V("quantum_travel.eta_seconds");
-  const exitArmed = ph === "TRAVEL" && qt.jump && qt.jump.eta0 >= 10 && etaNow != null && +etaNow < QT_EXIT_S;
+  const exitArmed = ph === "TRAVEL" && qt.jump && qt.jump.eta0 >= QT_EXIT_MIN_S && etaNow != null && +etaNow < QT_EXIT_S;
   let bst = "";                                // banner effects, from the clock (the panel redraws at 15 fps)
   if (lost) bst = now - qt.lost < 1 && Math.floor(now * 6) % 3 === 0 ? "opacity:.6" : "";
   else if (ph === "ALIGN") bst = Math.sin(2 * Math.PI * (2 + 5 * pt) * pt) > -.2 ? "" : "opacity:.3";

@@ -18,7 +18,7 @@ drive's recharge rather than the game's state. A cut-short jump carries no reaso
 DROP_S = 2.0
 LOST_S = 5.0
 ARRIVED_ETA_S, ARRIVED_LEFT = 3.0, 0.25     # arrived: this little time, or this share of the distance, was left
-EXIT_S, EXIT_MIN_S = 5.0, 10.0              # "nearly there": the last EXIT_S of a jump of EXIT_MIN_S or more
+EXIT_S, EXIT_MIN_S = 10.0, 15.0             # "nearly there": the last EXIT_S of a jump of EXIT_MIN_S or more
 GAP_S = 30.0                                # a longer hole in the telemetry (or a clock going back): start over
 
 
@@ -84,6 +84,7 @@ class Quantum:
             if eta is not None:
                 j["eta"] = eta
                 j["eta0"] = eta if j["eta0"] is None else j["eta0"]
+            eta, dist = j["eta"], j["dist"]     # the last frame of a jump can come without them: keep what was there
             gone = now - j["t0"]
             self.eta, self.dist, self.dest = eta, dist, j["dest"]
             self.progress = 0.0 if eta is None else gone / max(0.01, gone + eta)

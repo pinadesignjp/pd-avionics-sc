@@ -92,8 +92,9 @@ Five things to pick under **Quantum** in the **Shows** list:
 
 - **QT status** — one key for the whole jump. It shows what matters at that moment: spool %, READY, calibration %,
   ALIGN, then the countdown under the destination's name, ARRIVED, and the recharge after it. A jump that ends early
-  shows ABORT for a few seconds (the game doesn't say why, and it may have been you).
-- **QT time to arrival** — the countdown on its own; amber for the last 5 seconds of a longer jump.
+  shows ABORT for a few seconds (the game doesn't say why, and it may have been you). With the **Style** *Follows the
+  jump, key fills up* the whole key is the progress bar in quantum: it fills from the bottom until you arrive.
+- **QT time to arrival** — the countdown on its own; amber for the last 10 seconds of a jump of 15 seconds or more.
 - **QT destination** — the name over two or three lines; after the jump, where you arrived. The game only names the
   destination once the ship aligns, so the key can't show it while you're still calibrating.
 - **QT distance left** — in the game's units (km, Mm, Gm).

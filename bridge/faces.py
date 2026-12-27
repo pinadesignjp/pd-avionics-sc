@@ -559,9 +559,12 @@ def f_qt_status(q):
     if q.phase == "TRAVEL":
         r = _countdown(q) if q.eta is not None else Reading(text="— —", tone="good", frac=0.0)
         r.label = _cut(q.dest.upper(), 16) or "IN QUANTUM"
+        r.fill, r.sub = q.progress, " ".join(fmt_dist(q.dist)) if q.dist is not None else ""
         return r
     if q.phase == "DROP":
-        return Reading(text="ARRIVED", tone="good", label=_cut(q.dest.upper(), 16) or "QT DROP")
+        r = Reading(text="ARRIVED", tone="good", label=_cut(q.dest.upper(), 16) or "QT DROP")
+        r.fill, r.sub = 1.0, ""
+        return r
     if q.phase == "COOL":
         return Reading(text=pct(q.spool), unit="%", tone="caution", frac=q.spool, label="COOLDOWN")
     if q.phase == "LOST":
@@ -738,6 +741,30 @@ def st_qt(r, label, hint, now):
     return (st_status if r.frac is None else st_bar)(r, label, hint, now)
 
 
+FILLS = {"good": ("#0d4d22", GREEN), "caution": ("#5c3f00", AMBER)}      # tone: (fill, its leading edge)
+
+
+def st_qt_fill(r, label, hint, now):
+    """In quantum the whole key is the progress bar, filling from the bottom. The fill is dark enough for white text
+    on both sides of its edge (bright keys with black text stay the Alerts key's). Otherwise like st_qt."""
+    part = getattr(r, "fill", None)
+    if part is None:
+        return st_qt(r, label, hint, now)
+    fill, edge = FILLS.get(r.tone, FILLS["good"])
+    part = max(0.0, min(1.0, part))
+    top = round(144 * (1 - part), 1)
+    body = f'<rect x="0" y="{top}" width="144" height="{round(144 - top, 1)}" fill="{fill}"/>'
+    if 0 < part < 1:
+        body += f'<rect x="0" y="{max(0.0, round(top - 1.5, 1))}" width="144" height="3" fill="{edge}"/>'
+    body += _label(r.label or label, WHITE)
+    up = 8 if hint else 0                 # room for the hint line
+    size = _fit(r.text, ((4, 50), (5, 44), (7, 30)))
+    body += _t(72, (92 if r.sub else 88) - up, r.text, size, WHITE, 700)
+    if r.sub:
+        body += _t(72, 120 - up, r.sub, 17, WHITE, 600)
+    return _svg(body + (_t(72, 134, hint, 13, LABEL, 500) if hint else ""))
+
+
 def _wrap(name, lines=3):
     """Split a name at its spaces so that the longest line is as short as it gets, with as few lines as do the job."""
     words = name.split()
@@ -805,6 +832,7 @@ STYLES = {
     "arrow": ("Arrow only", st_arrow),
     "gear": ("Gear lights", st_gear),
     "qt": ("Follows the jump", st_qt),
+    "qt_fill": ("Follows the jump, key fills up", st_qt_fill),
     "place": ("Place name", st_place),
     "up": ("Count up", st_value),
     **{f"down{m}": (f"Count down from {m} min", _st_down(style_target(f"down{m}"))) for m in COUNTDOWN_MIN},
@@ -867,7 +895,7 @@ FIELDS = {
     "pressure":     ("Environment", "PRESSURE", f_pressure,          ["value", "bar"]),
     "gravity":      ("Environment", "GRAVITY", f_gravity,            ["value"]),
     "breathable":   ("Environment", "AIR",  f_breathable,            ["twostate", "annunciator", "status"]),
-    "qt_status":    ("Quantum", "QT",       _in_ship(f_qt_status),   ["qt"]),
+    "qt_status":    ("Quantum", "QT",       _in_ship(f_qt_status),   ["qt", "qt_fill"]),
     "qt_time":      ("Quantum", "ARRIVAL",  _in_ship(f_qt_time),     ["value", "bar"]),
     "qt_dest":      ("Quantum", "DEST",     _in_ship(f_qt_dest),     ["place"]),
     "qt_dist":      ("Quantum", "DISTANCE", _in_ship(f_qt_dist),     ["value", "bar"]),
