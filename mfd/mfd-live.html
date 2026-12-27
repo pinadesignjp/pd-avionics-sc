@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>SC Cougar MFDs — live v3</title>
 <style>
   :root { --fg: #63d6ff; --dim: #4b9ab8; --faint: #2c6378; --ok: #5dffa8; --minor: #ffbf3a; --major: #ff4a3a; --val: #e8f1f5; }
   html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; color: var(--fg);
-    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; user-select: none; cursor: default; }
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; user-select: none; cursor: default;
+    touch-action: none; }   /* touch: a held key stays held (no scrolling, no zoom) */
   .mfd { position: fixed; width: 720px; height: 720px; transform-origin: 0 0; }
   .osb { position: absolute; font-size: 19px; letter-spacing: .04em; white-space: nowrap; padding: 3px 7px;
     border: 1.5px solid transparent; border-radius: 3px; cursor: pointer; line-height: 1.15; text-align: center;
@@ -369,11 +372,34 @@
      redraw), so it runs on through the redraws. */
   .flash, .osb.armed, .lmsg.bad, .tick.next { animation-delay: var(--blink-at, 0s); }
   #link { position: fixed; left: 760px; top: 10px; width: 400px; color: var(--dim); font-size: 13px; line-height: 1.6; }
+  /* phones and tablets: the fullscreen button, in the one corner no MFD label reaches */
+  #full { position: fixed; right: 6px; top: 6px; z-index: 5; width: 44px; height: 44px; padding: 10px; box-sizing: border-box;
+    border: 1.5px solid var(--faint); border-radius: 8px; background: #000; color: var(--fg); }
+  #full[hidden] { display: none; } #full svg { display: block; width: 100%; height: 100%; }
+  #old { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 9; padding: 24px; background: #000; color: #e8f1f5;
+    font-size: 18px; line-height: 1.5; }
 </style>
 </head>
 <body>
 <div id="screens"></div>
 <div id="link"></div>
+<button id="full" type="button" aria-label="Fullscreen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="2.2"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg></button>
+<script>
+// A browser too old for this page (Chrome before 87, Firefox before 72 - old phones) stops at the main script and would
+// just stay black, so this check comes first. Keep it in old-style JavaScript, or it can't run there either.
+(function () {
+  var ok = false;
+  try { ok = new Function("var a = null; return a ?? true;")() && !!Object.fromEntries && CSS.supports("inset", "0"); } catch (e) {}
+  if (ok) return;
+  var d = document.createElement("div");
+  d.id = "old";
+  d.innerHTML = "<b>This browser is too old for the MFD pages.</b><br>Update Chrome (87 or newer), or install Firefox, " +
+    "then open this address again:<br>";
+  d.appendChild(document.createTextNode(location.href));
+  document.body.appendChild(d);
+})();
+</script>
 <script>
 // ===== layout =====
 // A SCREEN is one square MFD: a page set, a home page, where it sits (physical px of the display, so Windows
@@ -2732,6 +2758,42 @@ function place() {
 }
 addEventListener("resize", place);
 place(); connect();
+
+// ===== phones and tablets: fullscreen, screen awake, home screen icon =====
+// Only where touch is the main input; the cockpit windows on the PC never show any of it. Browsers allow fullscreen
+// only from a tap, so there's a button; it goes away while the page is fullscreen (or was opened from its icon).
+// The screen stays awake for as long as that lasts.
+(function () {
+  if (ADJUST || !matchMedia("(pointer: coarse)").matches) return;
+  const root = document.documentElement, btn = document.getElementById("full");
+  const asApp = matchMedia("(display-mode: fullscreen), (display-mode: standalone)");
+  const isFull = () => !!document.fullscreenElement || asApp.matches;
+  let lock = null, asking = false;
+  async function awake() {
+    const want = isFull() && document.visibilityState === "visible";
+    if (!want) { if (lock) { lock.release().catch(() => {}); lock = null; } return; }
+    if (lock || asking || !navigator.wakeLock) return;
+    asking = true;
+    try {
+      const l = lock = await navigator.wakeLock.request("screen");
+      l.addEventListener("release", () => { if (lock === l) lock = null; });   // the browser drops it when hidden
+    } catch (e) {}                                         // refused (battery saver): the screen just times out as usual
+    asking = false;
+    if (lock && !isFull()) awake();                        // left fullscreen while it was being granted
+  }
+  const update = () => { btn.hidden = isFull() || !root.requestFullscreen; awake(); };
+  btn.addEventListener("click", () => root.requestFullscreen({ navigationUI: "hide" }).catch(() => {}));
+  document.addEventListener("fullscreenchange", update);
+  document.addEventListener("visibilitychange", update);
+  addEventListener("contextmenu", e => e.preventDefault());   // a long press is a held key, not a menu
+  // "Add to Home screen": an icon that opens this address (screens and all) without the browser's bars
+  if (location.protocol.startsWith("http")) {
+    const l = document.createElement("link");
+    l.rel = "manifest"; l.href = "/mfd/app.webmanifest" + location.search;
+    document.head.appendChild(l);
+  }
+  update();
+})();
 setInterval(() => {
   updateModes(); trackMsgs();
   document.documentElement.style.setProperty("--blink-at", -(performance.now() % 500) + "ms");   // all blinks are .5 s

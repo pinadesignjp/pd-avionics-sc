@@ -137,7 +137,7 @@ MFD_DIR = _mfd_dir()
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                  ".css": "text/css; charset=utf-8", ".json": "application/json", ".wav": "audio/wav",
                  ".mp3": "audio/mpeg", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
-                 ".woff2": "font/woff2"}
+                 ".woff2": "font/woff2", ".webmanifest": "application/manifest+json"}
 
 
 def _count():
@@ -738,12 +738,14 @@ def serve_page(connection, request):
 
     Websocket upgrades pass through untouched (return None). Only files inside the mfd folder are
     served; anything else is 404. /mfd/ is the live panel; / and /mfd redirect there. /mfd/layout.json is the
-    cockpit layout (serve_layout)."""
+    cockpit layout (serve_layout), /mfd/app.webmanifest the home screen icon of a phone (serve_manifest)."""
     if "websocket" in request.headers.get("Upgrade", "").lower():
         return None
     path, _, query = request.path.split("#", 1)[0].partition("?")
     if path == "/mfd/layout.json":                       # the cockpit layout (not a file in the mfd folder)
         return serve_layout(query)
+    if path == "/mfd/app.webmanifest":
+        return serve_manifest(query)
     if path in ("/", "/mfd"):
         return _http(302, "Found", extra=[("Location", "/mfd/")])
     if path == "/logbook" or path.startswith("/logbook/"):
@@ -768,6 +770,16 @@ def serve_page(connection, request):
     except OSError:
         return _http(404, "Not Found", b"not found\n")
     return _http(200, "OK", body, CONTENT_TYPES.get(os.path.splitext(full)[1].lower(), "application/octet-stream"))
+
+
+def serve_manifest(query):
+    """The MFD page as a home screen app on a phone or tablet. The icon opens the address it was made from, so the
+    query (?screens=flight) goes into start_url."""
+    start = "/mfd/" + ("?" + query if query else "")
+    body = {"name": "pd | Avionics", "short_name": "pd Avionics", "id": start, "start_url": start, "scope": "/mfd/",
+            "display": "fullscreen", "background_color": "#000000", "theme_color": "#000000",
+            "icons": [{"src": f"/mfd/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]}
+    return _http(200, "OK", json.dumps(body).encode(), CONTENT_TYPES[".webmanifest"])
 
 
 # ===== cockpit layout: which MFD screens each panel window shows =====

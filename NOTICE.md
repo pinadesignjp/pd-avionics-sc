@@ -28,7 +28,7 @@ These parts are **not** covered by the GPL:
     12.5" display. The Cougar MFDs, the Stream Deck, the display and any other commercial hardware shown
     belong to their makers and are not licensed by anything in this repository.
 
-- **App icon artwork** (assets/, bridge/icon.png, bridge/app.ico) is (c) 2026 pinadesign. It may be
+- **App icon artwork** (assets/, bridge/icon.png, bridge/app.ico, mfd/icon-*.png) is (c) 2026 pinadesign. It may be
   used unchanged to identify this program; modified versions should use their own icon.
 
 - **The pinadesign "pd" mark** (assets/pd-mark.svg and the small "pd" icon in the
