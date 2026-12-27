@@ -65,6 +65,7 @@
   .tools .flt b { font-size: 26px; font-weight: normal; color: var(--val); font-variant-numeric: tabular-nums; } .tools .flt b.ok { color: var(--ok); }
   .tools .row { position: absolute; left: 0; right: 0; padding: 8px 18px 0; border-top: 1px solid #173a46; }
   .tools .row > b { display: block; font-size: 25px; font-weight: normal; color: var(--val); }
+  .tools .pgs { border: 0; } .tools .pgs span { font-size: 16px; color: var(--dim); } .tools .pgs.off b { color: var(--dim); }
   .tools .ll { display: flex; align-items: center; gap: 16px; font-size: 17px; line-height: 1.3; color: var(--val); } .tools .ll .grade { font-size: 44px; line-height: 1.1; }
   .tools .tmsg { position: absolute; inset: 60px 22px 22px; display: grid; place-items: center; text-align: center;
     font-size: 22px; color: var(--minor); }
@@ -381,7 +382,7 @@ const q = new URLSearchParams(location.search), n = (k, d) => (q.has(k) ? +q.get
 const TAB_LABEL = { NAV: "QT", WPN: "CMBT", BIO: "SUIT" };   // shown on the tab; the page keeps its old name so saved layouts still work
 const SETS = {   // page buttons (top row, OSB 1-5) per set, and what stays at the top of every page: the ship band
                  // with the alert line (frame) or the annunciator strip (ann)
-  systems: { tabs: ["SHIP", "WPN", "GND", "BIO", "PWR"], frame: true, device: "b351" },
+  systems: { tabs: ["SHIP", "WPN", "GND", "PWR", "BIO"], frame: true, device: "b351" },
   flight:  { tabs: ["FLT", "IFCS", "NAV", null, null],   ann: "flt", device: "b352" },
 };
 let layoutNote = "";      // why the hub's layout couldn't be used (shown in the link box)
@@ -453,7 +454,9 @@ const sv = Object.fromEntries(SCREENS.map(s => [s.id, { page: homeOf(s), home: h
   gndJumped: false, gndPrev: null, gndDismissed: false, navAuto: false }]));
 const scr = id => SCREENS.find(s => s.id === id);
 const setOf = id => SETS[scr(id).set];
-const screensWith = page => SCREENS.filter(s => SETS[s.set].tabs.includes(page));
+// Pages switched off in TOOLS > PAGES, per screen: no tab and no automatic jump. SHIP always stays; SUIT starts off.
+const isHidden = (sid, page) => (sv[sid].hide || []).includes(page);
+const screensWith = page => SCREENS.filter(s => SETS[s.set].tabs.includes(page) && !isHidden(s.id, page));
 // Served by the bridge (http://127.0.0.1:8765/mfd/): connect back to wherever the page came from.
 // Opened as a file: the default bridge address. ?ws=ws://host:port overrides both.
 const WS_URL = q.get("ws") || (location.protocol.startsWith("http") ? `ws://${location.host}` : "ws://127.0.0.1:8765");
@@ -673,14 +676,9 @@ const OSB = {
     18: { label: "RANGE", lamp: "none", val: true, sub: () => TERR_RANGES[tr.range] + " m",
           fn: () => { tr.range = (tr.range + 1) % TERR_RANGES.length; store.set("terrain.range", tr.range); } },
     17: { label: "CLEAR", lamp: "none", sub: () => "trail", fn: () => { tr.pts = []; tr.edges = []; tr.lastG = null; } },
-    16: { label: "POP-UP", lamp: true, sub: sid => (sv[sid].gndAuto ? "ON" : "OFF"), lit: sid => sv[sid].gndAuto,
-          fn: sid => setScreen(sid, "gndAuto", !sv[sid].gndAuto) },
+    16: MASTER,
     10: { label: "BACK", lamp: "none", sub: sid => (sv[sid].gndJumped ? "to " + (TAB_LABEL[sv[sid].gndPrev] || sv[sid].gndPrev) : ""),
           fn: sid => { const w = sv[sid]; w.page = w.gndJumped ? w.gndPrev : w.home; w.gndJumped = false; w.gndDismissed = true; } },
-  },
-  BIO: {
-    16: { label: "POP-UP", lamp: true, sub: sid => (sv[sid].bioAuto ? "ON FOOT" : "OFF"), lit: sid => sv[sid].bioAuto,
-          fn: sid => setScreen(sid, "bioAuto", !sv[sid].bioAuto) },
   },
   FLT: {
     // left = the ship, right = how the computer flies it (CRUISE sits opposite SPD LIM: the two speed controls)
@@ -1124,6 +1122,20 @@ for (const s of SCREENS) Object.assign(sv[s.id], {
   bright: store.get(SCREEN_KEY(s.id) + "bright", 1),
 });
 function setScreen(sid, key, value) { sv[sid][key] = value; store.set(SCREEN_KEY(sid) + key, value); }
+for (const s of SCREENS) if (SETS[s.set].frame) {        // a layout whose start page is SUIT wants SUIT: it stays on there
+  const w = sv[s.id], h = store.get(SCREEN_KEY(s.id) + "hide", w.home === "BIO" ? [] : ["BIO"]);
+  w.hide = Array.isArray(h) ? h.filter(p => p !== HOME[s.set]) : [];
+  if (isHidden(s.id, w.home)) w.page = w.home = HOME[s.set];
+}
+function togglePage(sid, page) {
+  const w = sv[sid], off = !isHidden(sid, page);
+  setScreen(sid, "hide", off ? [...w.hide, page] : w.hide.filter(p => p !== page));
+  if (!off) return;
+  const ok = p => (p && p !== page ? p : HOME[scr(sid).set]);      // nothing may lead back to the page that just went
+  if (page === "GND") w.gndJumped = false;
+  if (page === "BIO") w.bioJumped = false;
+  w.page = ok(w.page); w.home = ok(w.home); w.gndPrev = ok(w.gndPrev); w.bioPrev = ok(w.bioPrev);
+}
 const co = { muted: store.get("callouts.muted", false), off: store.get("callouts.offsets", {}), done: new Set(),
              last: null, lastT: 0, playing: null, blocked: false, said: null, saidT: 0,
              sinkNow: false, gearNow: false, cgSince: 0, cgLast: 0, srLast: 0 };
@@ -2134,6 +2146,7 @@ const TOOLS_KEYS = {                           // the open popup: right column =
         fn: sid => { toolsUse(sid); const i = LAND_MODES.indexOf(landMode());
                      ws && ws.readyState === 1 && ws.send(JSON.stringify({ op: "set", var: "hub.landing_message", value: LAND_MODES[(i + 1) % LAND_MODES.length] })); } },
   11: { label: "CLOSE", lamp: "none", fn: toolsClose },
+  12: { label: "PAGES", lamp: "none", fn: sid => { toolsUse(sid); sv[sid].tools = "pages"; } },
   13: { lamp: "none", labelFn: () => { const t = timerOf(TOOLS_SW); return t && t.target ? "DOWN" : "UP"; },
         fn: sid => { toolsUse(sid); const t = timerOf(TOOLS_SW);
                      t && send(`hub:${TOOLS_SW}.target@${t.target ? 0 : st.toolsMin * 60}`, sid); } },
@@ -2143,6 +2156,19 @@ const TOOLS_KEYS = {                           // the open popup: right column =
         labelFn: () => { const t = timerOf(TOOLS_SW); return t && t.running ? "STOP" : "START"; },
         fn: sid => { toolsUse(sid); send(`hub:${TOOLS_SW}.toggle`, sid); } },
 };
+const PAGE_ROWS = [                            // TOOLS > PAGES: [key on the right, page, what it is, its pop-up: key on the left, setting]
+  [7, "WPN", "shields, hits, weapons, decoys"], [8, "GND", "ground under and behind you", 18, "gndAuto", "comes up on approach"],
+  [9, "PWR", "power − and + for each system"], [10, "BIO", "health, oxygen, food, water", 16, "bioAuto", "comes up on foot"]];
+const PAGES_KEYS = {
+  11: { label: "CLOSE", lamp: "none", fn: toolsClose },
+  13: { label: "TOOLS", lamp: "none", fn: sid => { toolsUse(sid); sv[sid].tools = "tools"; } },
+};
+for (const [k, page, , popKey, pop] of PAGE_ROWS) {
+  PAGES_KEYS[k] = { label: "SHOW", lamp: true, lit: sid => !isHidden(sid, page), sub: sid => (isHidden(sid, page) ? "OFF" : "ON"),
+                    fn: sid => { toolsUse(sid); togglePage(sid, page); } };
+  if (popKey) PAGES_KEYS[popKey] = { label: "POP-UP", lamp: true, naFn: sid => isHidden(sid, page), lit: sid => !isHidden(sid, page) && sv[sid][pop],
+                    sub: sid => (!isHidden(sid, page) && sv[sid][pop] ? "ON" : "OFF"), fn: sid => { toolsUse(sid); setScreen(sid, pop, !sv[sid][pop]); } };
+}
 const LAND_KEYS = {                            // the open landing card
   11: { label: "CLOSE", lamp: "none", fn: toolsClose },
   13: { label: "TOOLS", lamp: "none", fn: sid => { toolsUse(sid); sv[sid].tools = "tools"; } },
@@ -2222,6 +2248,10 @@ function landingPanel(sid) {
 function toolsPanel(sid) {                     // rows line up with their keys on the right (OSB 7/8, 9, 10)
   if (sv[sid].tools === "landing") return landingPanel(sid);
   const bz = bezelOf(scr(sid)), top = 190, y = k => osbPoint(k, bz)[1] - top;
+  if (sv[sid].tools === "pages") return `<div class="tools"><div class="hd" style="top:7px;left:18px;font-size:13px;color:var(--dim)">PAGES ON THIS SCREEN</div>${PAGE_ROWS.map(([k, p, what, , pop, when]) => {
+    const off = isHidden(sid, p);
+    return `<div class="row pgs ${off ? "off" : ""}" style="top:${Math.min(y(k) - 34, 338).toFixed(0)}px"><b>${TAB_LABEL[p] || p}</b><span>${what}${pop && !off && sv[sid][pop] ? " · " + when : ""}</span></div>`;
+  }).join("")}</div>`;
   const t = timerOf(TOOLS_SW), f = timerOf("flight");
   if (!t) return `<div class="tools"><div class="hd">PILOT TOOLS</div><div class="tmsg">${
     link === "nobridge" ? "NO LINK<small>the app / bridge is not running</small>" : "NO TIMERS<small>this hub doesn't send timers — update the app</small>"}</div></div>`;
@@ -2273,12 +2303,13 @@ function osbPoint(k, b) {      // centre of OSB k's label spot (adjust mode tick
 const osbsOf = sid => {
   const page = sv[sid].page, map = OSB[page] || {}, o = [];
   setOf(sid).tabs.forEach((nm, i) => (o[i + 1] = nm && { label: TAB_LABEL[nm] || nm, sel: page === nm, tab: nm }));
+  (sv[sid].hide || []).forEach(nm => (o[setOf(sid).tabs.indexOf(nm) + 1] = null));
   const dark = isCold(sid);
   for (let k = 6; k <= 20; k++) o[k] = (dark ? (cold.foot ? null : COLD_KEYS[k]) : map[k] || (setOf(sid).frame && page !== "BIO" && POWER_ROW[k])) || null;
   if (dark) for (let k = 1; k <= 5; k++) if (o[k]) o[k] = { ...o[k], dark: true };
   if (toolsOn(sid)) {
     if (sv[sid].tools) {                         // the popup's keys replace the page's
-      const keys = sv[sid].tools === "landing" ? LAND_KEYS : TOOLS_KEYS;
+      const keys = sv[sid].tools === "landing" ? LAND_KEYS : sv[sid].tools === "pages" ? PAGES_KEYS : TOOLS_KEYS;
       for (let k = 6; k <= 20; k++) o[k] = keys[k] || null;
       if (keys === TOOLS_KEYS && hasRocker(sid, "BR")) o[7] = o[8] = null;   // the bottom-right rocker sets the time instead
     }

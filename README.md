@@ -193,6 +193,9 @@ Square MFD pages for real MFD hardware or any spare display. Each MFD screen has
   step, hold it for min or max). The engine, shield and weapon power switches sit along the bottom of every ship
   page. A lamp beside a key is filled when the thing is on, hollow when it's off, amber when it's off and
   shouldn't be; a key without a lamp just does something.
+- **Pages you don't want:** **TOOLS**, then **PAGES** switches CMBT, GND, PWR and SUIT on or off for that screen (SHIP
+  always stays), and says whether GND comes up by itself on approach and SUIT when you stand up. A page that's off
+  has no button and never pops up. SUIT starts off. Each screen keeps its own choice.
 - **Pilot tools:** the bottom-right button of every systems page, **TOOLS**, opens a timer panel over the
   page: your **flight time** (starts on take-off, stops on landing) and a **stopwatch or countdown** — START /
   STOP, RESET, UP/DN, and TMR + / − for the countdown time (1 to 60 minutes). The countdown drains a bar, turns
