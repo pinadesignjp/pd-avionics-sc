@@ -697,7 +697,8 @@ const OSB = {
     18: { label: "DOORS", lamp: true, sub: () => (doorsAre() === "OPENED" ? "OPEN" : doorsAre() === "CLOSED" && V("doors.lock_state") === "DOOR_LOCK_STATE_LOCKED" ? "LOCKED" : doorsAre() || "—"), fn: () => {},   // shows only: no key for it
           lit: () => /^OPEN/.test(doorsAre()), bad: () => /^OPEN/.test(doorsAre()) && !V("flight.state.is_landed") },
     19: { label: "VTOL", lamp: true, sub: () => dep(V("flight.state.vtol")) || "—", lit: () => dep(V("flight.state.vtol")) === "DEPLOYED", action: "v_vtol_toggle" },
-    20: { label: "GEAR", lamp: true, sub: () => dep(V("flight.state.gear")) || "—", lit: () => dep(V("flight.state.gear")) === "DEPLOYED", action: "v_toggle_landing_system" },
+    20: { label: "GEAR", lamp: true, sub: () => dep(V("flight.state.gear")) || "—", lit: () => dep(V("flight.state.gear")) === "DEPLOYED",
+          bad: () => dep(V("flight.state.gear")) === "DEPLOYED", action: "v_toggle_landing_system" },   // down = amber: a reminder, not a fault
   },
   IFCS: {
     20: flag("CPLD", () => !!(avail("ifcs_coupled") || {}).e, "v_ifcs_vector_decoupling_toggle"),
